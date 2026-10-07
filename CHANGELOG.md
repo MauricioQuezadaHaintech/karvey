@@ -4,10 +4,19 @@ Format based on [Keep a Changelog](https://keepachangelog.com/) + human/AI trace
 
 ## [Unreleased]
 
-### Wave 2 (`wave2-structural`) — summary for the release block
-The cost of the process now scales with the size and risk of the change, and every gate, lane and judge is measured
-from the change's own artifacts. Every new check ships **advisory or warn** in this release; no Wave 1 allow turns
-into a block (guard table `compat.json`). The version number and date are set at release.
+## [3.14.0] - 2026-10-07
+
+### Why
+Wave 2 (`wave2-structural`, structural, advisory): the cost of the process now scales with the size and risk of the
+change, and every gate, lane and judge is measured from the change's own artifacts. Every new check ships
+**advisory or warn** in this release; no Wave 1 allow turns into a block (guard table `compat.json`). Existing
+projects reach the new shape through the project upgrade (eight new steps, listed below).
+
+### Compatibility
+- Unchanged from 3.12.0: notification destinations come only from `project.json`; projects that took them from tables
+  in a `CLAUDE.md` file declare them under `notifications`. Every Wave 2 check is advisory, warn or off in this
+  release; the three defaults that become blocking (`schema.strict`, `gates.merged`, `release.manifest`) change only
+  in 4.0.
 
 **Check modes** (`plugins/karvey/schemas/check-modes.json`; a project overrides one with `project.json:checks.{id}`):
 

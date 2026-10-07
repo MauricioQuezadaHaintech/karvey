@@ -23,7 +23,7 @@
     "git_flow_hook": false,
     "plan_gate_hook": false
   },
-  "karvey_version": "3.13.0",
+  "karvey_version": "3.14.0",
   "notifications": {
     "channel": "none",
     "target": "",
