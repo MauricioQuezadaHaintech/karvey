@@ -23,23 +23,23 @@ into a block (guard table `compat.json`). The version number and date are set at
 | `security.tools` | a security category not evaluated | advisory | advisory |
 | `postdeploy.contract` | deploy without a post-deploy contract | advisory | advisory |
 
-**Upgrade (manual, until the project-upgrade catalogue carries these steps;** declared in
-`docs/spec/changes/wave2-structural/upgrade-steps.handoff.json`**):**
-- `lane-infer` — run `karvey-state.py validate --all --fix`, read the proposed `lane` of each active change, then
-  `--fix --accept-proposed` (from `type`, a generated mockup or the recorded skips; shown as a diff first).
-- `approvals-deploy-retire` — the same `--fix` moves a legacy `approvals.deploy` into `deploys[]` when it holds data
-  (never an approval), else removes it.
-- `branch-flow-mode` — set `project.json:branch_flow.mode`: `trunk` when integration = production (recommended),
-  else `env-branches`.
-- `knowledge-sync-declare` — if the project uses graphify (`graphify-out/` exists), set `knowledge_sync: graphify`:
-  an absent key now means `none`.
-- `judges-budget-ignored` — remove `project.json:judges.budget` if present (cost is measured, never capped).
-- `evidence-into-changes` — split a shared `docs/test_evidence.md` / `docs/test_plan.md` into
-  `docs/spec/changes/{id}/` (the human reviews the split).
-- `checks-overrides-known` — keep only `project.json:checks` keys that exist in `check-modes.json`.
-- `global-patch-lane` — optionally add the `patch`-lane bullet to your own global instructions (a diff you apply).
-- 4.0 only: `strict-schema-ready` (every change passes `validate --strict`) and `manifest-unmapped` (list the
-  commits without a trailer before the first blocking release).
+**Project upgrade** (catalogue steps `since: 3.14.0`; the first session after the update offers them once per clone,
+or run `/karvey:karvey-upgrade`; each step is previewed and lands as one PR):
+- `lane-infer` (risk medium) — a change in flight without `lane` gets the lane the state tool infers (from `type`, a
+  generated mockup or the recorded skips); `lane set` changes it later.
+- `approvals-deploy-retire` — a legacy `approvals.deploy` moves into `deploys[]` when it holds data (never an
+  approval), else it is removed.
+- `branch-flow-mode` — `project.json:branch_flow.mode` declares the mode derived today: `trunk` when integration =
+  production, else `env-branches`.
+- `knowledge-sync-declare` — a project with `graphify-out/` or `docs/spec/.graph-pending` and no `knowledge_sync` key
+  gets `knowledge_sync: graphify` (an absent key now means `none`).
+- `judges-budget-ignored` — `project.json:judges.budget` is removed (cost is measured, never capped).
+- `evidence-into-changes` (human) — a shared `docs/test_evidence.md` / `docs/test_plan.md` whose sections name a
+  change: the split into `docs/spec/changes/{id}/` is shown as a diff; nothing is moved.
+- `checks-overrides-known` (report) — `project.json:checks` keys that no check of `check-modes.json` declares.
+- `global-patch-lane` (human) — the `patch`-lane bullet for global instructions that route bugs, as a diff you apply.
+- The new `enforcement.trailer_guard` default (`off`) is offered by the existing `enforcement-defaults` step.
+- 4.0 only (not in this catalogue): `strict-schema-ready` and `manifest-unmapped`.
 
 **3.13 → 4.0.** 4.0 flips exactly three defaults — `schema.strict`, `gates.merged` and `release.manifest` — and
 nothing else. It is proposed only when `karvey-context.py --readiness` shows at least 4 measured changes, with that
@@ -117,6 +117,8 @@ until a later decision reads the readiness data. The Wave 1 deprecated shims are
 - wave2-structural E1.F13.T6 — whole-repo gate on the change, every command through `karvey-evidence.py` (`evidence.jsonl` 1–10): unit, regression, the 406 guard-table cases (JUnit under `test-results/`), `test-hooks.sh`, the page tests, lint 0 errors, `validate --all` 0 errors, and `karvey-trace.py wave2-structural --write --check` → `traceability.md`, `coverage: 97/97`; the trace also reads JSON test tables and manual scripts (F-07), this repo declares its `tests.globs`, and tests name the MODIFIED Wave 1 requirements they verify. Why: the release needs one reproducible, cited gate result, not a session's memory (REQ-W2-059, 062, 088). Responsible: Mauricio Quezada (mauricio.quezada@haintech.cl) · AI: Claude Opus 5.5.
 - wave2-structural E1.F13.T7 — release docs: the `[Unreleased]` block opens with the Wave 2 summary — the check-mode table (this release vs 4.0), the manual Upgrade list from the upgrade-steps hand-off (`lane-infer`, `approvals-deploy-retire`, `branch-flow-mode`, …) and the 3.13 → 4.0 note (three defaults flip, only after ≥ 4 measured changes, its own decision) — with no version or date; `docs/karvey.html` counts fixed in the five languages (33 skills, 19 support, 26 rules) with the `karvey-judges` card and the `gates`, `judges`, `lanes`, `state-machine` rule rows and chips (F-05); PLAN feature states updated. Why: the release notes must say what turns on, when, and how a project catches up (REQ-W2-083, 085, 086). Responsible: Mauricio Quezada (mauricio.quezada@haintech.cl) · AI: Claude Opus 5.5.
 - wave2-structural F-06 — merged gates can be walked: with `gates: merged`, `advance` and `next` pass a generated phase that does not close its gate when the target is in the same gate (architecture → tasks inside *how*); leaving the gate still needs `approve-gate`; granular mode is unchanged. Why: `advance tasks` refused on the pending architecture approval, so a merged gate with more than one phase was unreachable (found by the Wave 2 flow test; regression `test_state_gates.py` `MergedGateAdvance`). Responsible: Mauricio Quezada (mauricio.quezada@haintech.cl) · AI: Claude Opus 5.5.
+- wave2-structural release 3.14.0 — the §7.4 hand-off becomes real project-upgrade catalogue entries (`since: 3.14.0`) with their `upgrade_steps` functions: `lane-infer`, `approvals-deploy-retire`, `branch-flow-mode`, `knowledge-sync-declare`, `judges-budget-ignored`, `global-patch-lane` (human), `evidence-into-changes` (human), `checks-overrides-known` (report). `schema-migrate` / `schema-migrate-proposed` leave `lane`, `approvals.deploy` and `deploys` to their own steps (the state tool's fixer does all three since this change), L-38 allows the pure `infer_lane` / `deploy_from_legacy`, `karvey-init` writes `enforcement.trailer_guard: "off"`, the upgrade surface adds `karvey_lib/{lanes,modes}.py`; tests `test_upgrade_steps_314.py` and the catalogue order. Why: the upgrade engine is on main since 3.13.0, so the hand-off rows must be steps the offer and `/karvey:karvey-upgrade` actually run (L-37). Responsible: Mauricio Quezada (mauricio.quezada@haintech.cl) · AI: Claude Opus 5.5.
+- wave2-structural merge of 3.13.0 — lint `--list` reads W1, W2 and UP requirement claims through one `claim_id`; the registry is L-01..L-54, L-80, L-81; the skill counts read 20 support skills / 34 skills (`karvey-judges` and `karvey-upgrade`). Why: both branches added checks and a support skill. Responsible: Mauricio Quezada (mauricio.quezada@haintech.cl) · AI: Claude Opus 5.5.
 
 ### Fixed
 - merge of 3.12.1 into wave2-structural — the release-manifest (`approve … prod --manifest`) and release-gate production paths mark the production OK used (`mark_prod_used`) instead of consuming the marker, so the same message stays the plan approval (D-47, REQ-HF-034); `compat.json` replays the allow cases 3.12.1 added (35) and drops `compat-pg-37` (D-47 gates `DELETE … WHERE`); the deploy skill asks for the production OK as a typed phrase naming every change of the manifest (L-80). Why: keep both the D-37 manifest path and the 3.12.1 approval model.

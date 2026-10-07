@@ -1,11 +1,11 @@
 {
-  "$comment": "Hand-off of architecture §7.4 of wave2-structural (E1.F13.T5): the project-upgrade steps the Wave 2 components need, in the catalogue's field shape (id, since, title, check, fix, dry_run, human, risk, report_only, cost) plus component, the check/fix descriptions, the release line and status. DECLARATIONS ONLY: no function named here exists yet; `since` is a placeholder fixed at release by karvey-deploy. Once project-upgrade and this change are both on the main branch, a follow-up change turns the rows into catalogue entries and upgrade_steps functions (a backlog item recorded at archive). Until then the CHANGELOG release block carries them as a manual Upgrade list.",
+  "$comment": "Hand-off of architecture §7.4 of wave2-structural (E1.F13.T5): the project-upgrade steps the Wave 2 components need, in the catalogue's field shape (id, since, title, check, fix, dry_run, human, risk, report_only, cost) plus component, the check/fix descriptions, the release line and status. DECLARATIONS ONLY: no function named here exists yet; `since` is a placeholder fixed at release by karvey-deploy. Once project-upgrade and this change are both on the main branch, a follow-up change turns the rows into catalogue entries and upgrade_steps functions (a backlog item recorded at archive). Until then the CHANGELOG release block carries them as a manual Upgrade list. Release 3.14.0: the eight rows of this release are catalogue entries in plugins/karvey/scripts/karvey_lib/upgrade-steps.json (status catalogued); the 4.0-only rows stay declared.",
   "change": "wave2-structural",
   "source": "architecture.md §7.4",
   "steps": [
     {
       "id": "lane-infer",
-      "since": "{wave2-release}",
+      "since": "3.14.0",
       "title": "Propose a lane for changes without one",
       "component": "C-01/C-02",
       "check": "lane_infer_check",
@@ -18,11 +18,11 @@
       "report_only": null,
       "cost": "scan",
       "release_line": "3.13",
-      "status": "declared"
+      "status": "catalogued"
     },
     {
       "id": "approvals-deploy-retire",
-      "since": "{wave2-release}",
+      "since": "3.14.0",
       "title": "Retire approvals.deploy into deploys[]",
       "component": "C-02",
       "check": "approvals_deploy_retire_check",
@@ -35,11 +35,11 @@
       "report_only": null,
       "cost": "scan",
       "release_line": "3.13",
-      "status": "declared"
+      "status": "catalogued"
     },
     {
       "id": "branch-flow-mode",
-      "since": "{wave2-release}",
+      "since": "3.14.0",
       "title": "Declare branch_flow.mode",
       "component": "C-12",
       "check": "branch_flow_mode_check",
@@ -52,11 +52,11 @@
       "report_only": null,
       "cost": "low",
       "release_line": "3.13",
-      "status": "declared"
+      "status": "catalogued"
     },
     {
       "id": "knowledge-sync-declare",
-      "since": "{wave2-release}",
+      "since": "3.14.0",
       "title": "Keep knowledge sync where it runs today",
       "component": "C-22",
       "check": "knowledge_sync_declare_check",
@@ -69,11 +69,11 @@
       "report_only": null,
       "cost": "low",
       "release_line": "3.13",
-      "status": "declared"
+      "status": "catalogued"
     },
     {
       "id": "judges-budget-ignored",
-      "since": "{wave2-release}",
+      "since": "3.14.0",
       "title": "Remove the ignored judges budget",
       "component": "C-07",
       "check": "judges_budget_ignored_check",
@@ -86,11 +86,11 @@
       "report_only": null,
       "cost": "low",
       "release_line": "3.13",
-      "status": "declared"
+      "status": "catalogued"
     },
     {
       "id": "evidence-into-changes",
-      "since": "{wave2-release}",
+      "since": "3.14.0",
       "title": "Move shared test evidence into each change",
       "component": "C-14",
       "check": "evidence_into_changes_check",
@@ -103,11 +103,11 @@
       "report_only": null,
       "cost": "scan",
       "release_line": "3.13",
-      "status": "declared"
+      "status": "catalogued"
     },
     {
       "id": "checks-overrides-known",
-      "since": "{wave2-release}",
+      "since": "3.14.0",
       "title": "Report unknown check overrides",
       "component": "C-04",
       "check": "checks_overrides_known_check",
@@ -120,11 +120,11 @@
       "report_only": true,
       "cost": "low",
       "release_line": "3.13",
-      "status": "declared"
+      "status": "catalogued"
     },
     {
       "id": "global-patch-lane",
-      "since": "{wave2-release}",
+      "since": "3.14.0",
       "title": "Recommend the patch-lane bullet for the global instructions",
       "component": "C-23",
       "check": "global_patch_lane_check",
@@ -137,7 +137,7 @@
       "report_only": null,
       "cost": "low",
       "release_line": "3.13",
-      "status": "declared"
+      "status": "catalogued"
     },
     {
       "id": "strict-schema-ready",

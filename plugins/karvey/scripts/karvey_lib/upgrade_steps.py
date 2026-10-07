@@ -32,6 +32,25 @@ def _spec_files(probe):
     return files
 
 
+def _without_owned(data, new):
+    """``new`` (a ``fix_spec`` result) with the keys the 3.14.0 steps own put back as they were in ``data``:
+    ``lane`` (step ``lane-infer``) and ``approvals.deploy`` / ``deploys`` (step ``approvals-deploy-retire``). The
+    state tool's fixer does all three since wave2-structural; each stays one reviewable step of its own."""
+    new = copy.deepcopy(new)
+    for key in ("lane", "deploys"):
+        if key in data:
+            new[key] = copy.deepcopy(data[key])
+        else:
+            new.pop(key, None)
+    old_ap, new_ap = data.get("approvals"), new.get("approvals")
+    if isinstance(old_ap, dict) and "deploy" in old_ap and isinstance(new_ap, dict):
+        merged = {k: (copy.deepcopy(old_ap[k]) if k == "deploy" else new_ap[k]) for k in old_ap
+                  if k == "deploy" or k in new_ap}
+        merged.update({k: v for k, v in new_ap.items() if k not in merged})
+        new["approvals"] = merged
+    return new
+
+
 def _migrate(probe, proposed):
     """``(edits, needs_human)``: the state tool's own ``fix_spec`` / ``fix_project`` run in memory, exact tier
     (``proposed`` False) or what the proposed tier adds on top of it (``proposed`` True)."""
@@ -53,10 +72,11 @@ def _migrate(probe, proposed):
             human.append(one_line("%s: schema_version %d is newer than this Karvey" % (rel, v)))
             continue
         fixer = st.fix_project if rel == PROJECT_JSON else st.fix_spec
+        own = (lambda d: d) if rel == PROJECT_JSON else (lambda d: _without_owned(data, d))
         try:
-            exact, _ = fixer(data, False)
+            exact = own(fixer(data, False)[0])
             if proposed:
-                new, _ = fixer(data, True)
+                new = own(fixer(data, True)[0])
                 if new == exact:
                     continue  # the proposed tier adds nothing to this file
             else:
@@ -604,6 +624,255 @@ def changes_in_flight_check(probe, params):
                      + "\n".join("  - " + x for x in lines))
 
 
+
+# --------------------------------------------------------------------------- 3.14.0 (wave2-structural §7.4)
+def _change_specs(probe):
+    """``(rel, doc)`` of every non-archived change ``spec.json`` that is a JSON object (archived changes are
+    history, D-14); an unreadable one is left to ``schema-migrate``, which reports it."""
+    out = []
+    for rel in _spec_files(probe):
+        if rel == PROJECT_JSON:
+            continue
+        probe.check_deadline()
+        try:
+            doc = probe.read_json(rel)
+        except CheckFailed:
+            continue
+        if doc is not None and isinstance(doc.data, dict):
+            out.append((rel, doc))
+    return out
+
+
+def _insert_after(data, after, key, value):
+    """``data`` with ``key: value`` placed right after ``after`` (at the end when ``after`` is absent)."""
+    if after not in data:
+        return dict(data, **{key: value})
+    out = {}
+    for k, v in data.items():
+        if k == key:
+            continue
+        out[k] = v
+        if k == after:
+            out[key] = value
+    return out
+
+
+def _plural(n, word):
+    return "%d %s%s" % (n, word, "" if n == 1 else "s")
+
+
+def lane_infer_check(probe, params):
+    """A change without ``lane`` gets the lane the state tool infers (proposed tier, REQ-W2-087): ``type:
+    ops|hotfix|docs`` → that lane, a mockup → ``feature-ui``, else ``standard``."""
+    st = probe.state
+    edits, lines = [], []
+    for rel, doc in _change_specs(probe):
+        data = doc.data
+        if isinstance(data.get("lane"), str) and data["lane"]:
+            continue
+        try:
+            exact, _ = st.fix_spec(data, False)
+        except st.Unmigratable:
+            continue  # schema-migrate names it for a human
+        lane, why = st.infer_lane(exact)
+        edits.append(Edit("write", rel, before_sha256=doc.sha256,
+                          text=doc.dumps(_insert_after(data, "phase", "lane", lane))))
+        lines.append("%s: %s (%s)" % (one_line(rel.split("/")[-2]), lane, one_line(why)))
+    if not edits:
+        return StepResult("nothing")
+    return StepResult("applies", summary="set lane on %s: %s" % (_plural(len(edits), "change"), "; ".join(lines)),
+                      edits=edits, warnings=["a proposed value: check each lane (karvey-state.py lane set <id> "
+                                             "<lane> changes it later)"])
+
+
+def lane_infer_fix(probe, params, values):
+    return lane_infer_check(probe, params)
+
+
+def approvals_deploy_retire_check(probe, params):
+    """The retired ``approvals.deploy`` (REQ-W2-051): moved to ``deploys[]`` when it holds a deploy, removed
+    otherwise. Nothing is invented (the state tool's ``deploy_from_legacy``)."""
+    st = probe.state
+    edits, lines = [], []
+    for rel, doc in _change_specs(probe):
+        data = doc.data
+        aps = data.get("approvals")
+        if not (isinstance(aps, dict) and "deploy" in aps):
+            continue
+        new = copy.deepcopy(data)
+        rec = st.deploy_from_legacy(new["approvals"].pop("deploy"))
+        cid = one_line(rel.split("/")[-2])
+        if rec is None:
+            lines.append("%s: removed (it held no deploy)" % cid)
+        else:
+            deploys = new.get("deploys") if isinstance(new.get("deploys"), list) else []
+            if rec not in deploys:
+                deploys.append(rec)
+            new["deploys"] = deploys
+            lines.append("%s: → deploys[] (%s %s)" % (cid, one_line(rec["env"]), one_line(rec["at"])))
+        edits.append(Edit("write", rel, before_sha256=doc.sha256, text=doc.dumps(new)))
+    if not edits:
+        return StepResult("nothing")
+    return StepResult("applies", summary="retire approvals.deploy in %s: %s" % (
+        _plural(len(edits), "change"), "; ".join(lines)), edits=edits)
+
+
+def approvals_deploy_retire_fix(probe, params, values):
+    return approvals_deploy_retire_check(probe, params)
+
+
+def _project_edit(probe, change):
+    """``StepResult`` for a ``project.json`` edit: ``change(data)`` returns ``(new_data, summary)`` or None."""
+    doc = _project(probe)
+    if doc is None:
+        return StepResult("nothing")
+    out = change(copy.deepcopy(doc.data))
+    if out is None:
+        return StepResult("nothing")
+    new, summary = out
+    return StepResult("applies", summary=summary,
+                      edits=[Edit("write", PROJECT_JSON, before_sha256=doc.sha256, text=doc.dumps(new))])
+
+
+def branch_flow_mode_check(probe, params):
+    """``branch_flow`` without ``mode`` declares the mode it derives today (REQ-W2-049): ``trunk`` when integration
+    equals production, else ``env-branches``. The behaviour does not change; the mode becomes explicit."""
+    from . import project as pj
+
+    def change(data):
+        bf = data.get("branch_flow")
+        if not isinstance(bf, dict) or bf.get("mode") in pj.BRANCH_MODES:
+            return None
+        mode, _, _ = pj.branch_mode(data)
+        bf["mode"] = mode
+        return data, "set branch_flow.mode = %s (derived from integration / production)" % mode
+    return _project_edit(probe, change)
+
+
+def branch_flow_mode_fix(probe, params, values):
+    return branch_flow_mode_check(probe, params)
+
+
+GRAPH_MARKS = ("graphify-out/*", "docs/spec/.graph-pending")
+
+
+def knowledge_sync_declare_check(probe, params):
+    """A project that has a knowledge graph but no ``knowledge_sync`` key keeps syncing: an absent key now means
+    ``none`` (REQ-W2-079), so ``knowledge_sync: graphify`` is declared."""
+    def change(data):
+        if "knowledge_sync" in data:
+            return None
+        if not any(probe.glob(m) if "*" in m else probe.exists(m) for m in GRAPH_MARKS):
+            return None
+        return _insert_after(data, "iac_tool", "knowledge_sync", "graphify"), \
+            "set knowledge_sync = graphify (a graph exists; an absent key now means none)"
+    return _project_edit(probe, change)
+
+
+def knowledge_sync_declare_fix(probe, params, values):
+    return knowledge_sync_declare_check(probe, params)
+
+
+def judges_budget_ignored_check(probe, params):
+    """``judges.budget`` is ignored (measure only, D-30): the key is removed."""
+    def change(data):
+        jd = data.get("judges")
+        if not (isinstance(jd, dict) and "budget" in jd):
+            return None
+        del jd["budget"]
+        return data, "remove judges.budget (ignored: judges are measured, never budgeted — D-30)"
+    return _project_edit(probe, change)
+
+
+def judges_budget_ignored_fix(probe, params, values):
+    return judges_budget_ignored_check(probe, params)
+
+
+def checks_overrides_known_check(probe, params):
+    """``project.json:checks`` keys that no check of ``check-modes.json`` declares: reported, never changed."""
+    doc = _project(probe)
+    if doc is None or not isinstance(doc.data.get("checks"), dict):
+        return StepResult("nothing")
+    reg = probe.plugin_json("schemas/check-modes.json")
+    known = {c.get("id") for c in ((reg.data if reg else {}).get("checks") or []) if isinstance(c, dict)}
+    unknown = sorted(one_line(k) for k in doc.data["checks"] if k not in known)
+    if not unknown:
+        return StepResult("nothing")
+    return StepResult("report", summary="%s in project.json:checks no check declares: %s" % (
+        _plural(len(unknown), "key"), ", ".join(unknown)),
+        instructions="These overrides have no effect; remove or rename them (known ids: %s)." % ", ".join(
+            sorted(k for k in known if isinstance(k, str))))
+
+
+EVIDENCE_FILES = ("docs/test_evidence.md", "docs/test_plan.md")
+HEADING = re.compile(r"^(#{1,3})\s+(.*)$")
+
+
+def _sections(text):
+    """``[(heading, level, lines)]`` of a Markdown text split at its level 1–3 headings."""
+    out, cur = [], None
+    for line in text.splitlines(True):
+        m = HEADING.match(line.rstrip("\n"))
+        if m:
+            cur = [m.group(2), len(m.group(1)), [line]]
+            out.append(cur)
+        elif cur is not None:
+            cur[2].append(line)
+    return out
+
+
+def evidence_into_changes_check(probe, params):
+    """A shared ``docs/test_evidence.md`` / ``docs/test_plan.md`` whose sections name a change: the per-change
+    split under ``changes/{id}/`` (REQ-W2-061), shown as a diff for a human — nothing is moved."""
+    changes = sorted({rel.split("/")[-2] for rel in probe.glob("docs/spec/changes/*/spec.json")} - {"archive"},
+                     key=len, reverse=True)
+    if not changes:
+        return StepResult("nothing")
+    diffs, moved, left = [], 0, []
+    for rel in EVIDENCE_FILES:
+        text = probe.read_text(rel)
+        if not text:
+            continue
+        name, here = rel.rsplit("/", 1)[-1], 0
+        for heading, _, lines in _sections(text):
+            cid = next((c for c in changes if re.search(r"(?<![\w-])%s(?![\w-])" % re.escape(c), heading)), None)
+            if cid is None:
+                continue
+            target = "docs/spec/changes/%s/%s" % (cid, name)
+            diffs.append("".join(difflib.unified_diff([], lines, fromfile="/dev/null",
+                                                      tofile="%s (from %s)" % (target, rel))))
+            here += 1
+        if here:
+            moved += here
+            left.append(rel)
+    if not moved:
+        return StepResult("nothing")
+    return StepResult("human", summary="%s of %s name a change: split them into changes/{id}/" % (
+        _plural(moved, "section"), ", ".join(left)), diff="".join(d if d.endswith("\n") else d + "\n" for d in diffs),
+        instructions="Move each section to the file the diff names (append when it exists) and remove it from the "
+                     "shared file; evidence lives per change since 3.14.0.")
+
+
+PATCH_LANE_DEFAULT = {"when": r"(?i)BUG-NN", "has": r"(?i)(`patch`|patch lane|lane set patch)", "line": ""}
+
+
+def global_patch_lane_check(probe, params):
+    """Global instructions that route every bug through the full loop: the ``patch``-lane bullet, as a diff for
+    the person (the home is never written)."""
+    try:
+        text = probe.home_read(HOME_CLAUDE_MD)
+    except CheckFailed as exc:
+        raise CheckFailed("unreadable: %s" % exc)
+    when, has, line = (params.get(k) or PATCH_LANE_DEFAULT[k] for k in ("when", "has", "line"))
+    if not text or not line or not re.search(when, text) or re.search(has, text):
+        return StepResult("nothing")
+    diff = "--- ~/%s\n+++ ~/%s (recommended)\n@@ where your bug routing is described @@\n+%s\n" % (
+        HOME_CLAUDE_MD, HOME_CLAUDE_MD, line)
+    return StepResult("human", summary="global instructions route bugs without the patch lane", diff=diff,
+                      instructions="Add this bullet by hand next to your bug routing; Karvey never writes under "
+                                   "~/.claude.")
+
+
 REGISTRY = {
     "schema_migrate_check": schema_migrate_check,
     "schema_migrate_fix": schema_migrate_fix,
@@ -618,4 +887,17 @@ REGISTRY = {
     "statusline_launcher_check": statusline_launcher_check,
     "global_config_check": global_config_check,
     "changes_in_flight_check": changes_in_flight_check,
+    "lane_infer_check": lane_infer_check,
+    "lane_infer_fix": lane_infer_fix,
+    "approvals_deploy_retire_check": approvals_deploy_retire_check,
+    "approvals_deploy_retire_fix": approvals_deploy_retire_fix,
+    "branch_flow_mode_check": branch_flow_mode_check,
+    "branch_flow_mode_fix": branch_flow_mode_fix,
+    "knowledge_sync_declare_check": knowledge_sync_declare_check,
+    "knowledge_sync_declare_fix": knowledge_sync_declare_fix,
+    "judges_budget_ignored_check": judges_budget_ignored_check,
+    "judges_budget_ignored_fix": judges_budget_ignored_fix,
+    "checks_overrides_known_check": checks_overrides_known_check,
+    "evidence_into_changes_check": evidence_into_changes_check,
+    "global_patch_lane_check": global_patch_lane_check,
 }

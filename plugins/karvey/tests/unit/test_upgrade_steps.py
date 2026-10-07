@@ -252,7 +252,7 @@ class TeamSettings(FixtureCase):
         self.assertIn("enforcement.plan_marker_ttl_min = 120", row["summary"])
         self.assertNotIn("git_flow_hook", row["summary"], "an explicit value is never listed")
         data = json.loads(self.read(PJ))
-        data["enforcement"] = {"prod_gate_hook": False, "plan_marker_ttl_min": 30}
+        data["enforcement"] = {"prod_gate_hook": False, "plan_marker_ttl_min": 30, "trailer_guard": "warn"}
         self.write(PJ, data)
         row, _ = self.row("enforcement-defaults")
         self.assertEqual(row["status"], "nothing", "explicit non-default values are kept")

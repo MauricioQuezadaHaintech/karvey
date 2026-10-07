@@ -154,8 +154,8 @@ from karvey_lib import upgrade, upgrade_steps  # noqa: E402
 
 CLEAN_PROJECT = {
     "git_platform": "github", "repos": ["repo-a"], "spec_repo": "repo-a",
-    "branch_flow": {"feature_prefix": "feature/", "integration": "main", "production": "main"},
-    "enforcement": {"prod_gate_hook": True, "plan_marker_ttl_min": 120},
+    "branch_flow": {"feature_prefix": "feature/", "integration": "main", "production": "main", "mode": "trunk"},
+    "enforcement": {"prod_gate_hook": True, "plan_marker_ttl_min": 120, "trailer_guard": "off"},
     "notifications": {"channel": "none", "target": "", "via": "", "events": []},
     "management": {"tool": "markdown", "location": "docs/spec/changes/{change-id}/PLAN.md"},
     "standards": {},

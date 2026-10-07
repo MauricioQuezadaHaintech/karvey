@@ -2576,7 +2576,7 @@ HOME_READS = ("home_read", "home_json")
 # anything else (cmd_*, write_*, …) could write the project behind the engine's back
 PROBE_TOOLS = {
     "state": ("SCHEMA_VERSION", "Unmigratable", "fix_spec", "fix_project", "validate_data", "map_phase",
-              "compute_next"),
+              "compute_next", "infer_lane", "deploy_from_legacy"),
     "config": ("Settings", "propose_settings", "Refused", "CHANNELS", "VIAS", "EVENTS", "DETAILS", "TOOLS",
                "LEGACY_TOOLS"),
 }

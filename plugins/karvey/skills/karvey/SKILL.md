@@ -98,7 +98,7 @@ These are not phases; they do not advance `spec.json:phase` forward. See `rules/
 /karvey-upgrade            → Project upgrade after a plugin update: plan, dry-run, picked steps on a branch, one PR
 ```
 
-Support view: `/karvey-context [--capability X] [--change Y]` → dashboard + deployment queue + live branches (read-only; one of the 19 support skills).
+Support view: `/karvey-context [--capability X] [--change Y]` → dashboard + deployment queue + live branches (read-only; one of the 20 support skills).
 
 ## Execution by argument
 

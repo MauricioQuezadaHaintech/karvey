@@ -107,14 +107,21 @@ class Catalogue(unittest.TestCase):
         for s in steps:
             self.assertIn(s["check"], upgrade_steps.REGISTRY)
 
-    def test_shipped_catalogue_has_exactly_the_eight_steps_in_order(self):
+    def test_shipped_catalogue_has_exactly_its_steps_in_order(self):
         self.assertEqual([s["id"] for s in upgrade.load_catalogue()], [
-            "schema-migrate", "schema-migrate-proposed", "legacy-shims", "team-settings", "enforcement-defaults",
-            "statusline-launcher", "global-config", "changes-in-flight"])
+            "schema-migrate", "schema-migrate-proposed", "lane-infer", "approvals-deploy-retire", "legacy-shims",
+            "team-settings", "enforcement-defaults", "branch-flow-mode", "knowledge-sync-declare",
+            "judges-budget-ignored", "statusline-launcher", "global-config", "global-patch-lane",
+            "evidence-into-changes", "checks-overrides-known", "changes-in-flight"])
         by = {s["id"]: s for s in upgrade.load_catalogue()}
         self.assertTrue(by["statusline-launcher"]["human"] and by["global-config"]["human"])
         self.assertTrue(by["changes-in-flight"]["report_only"])
-        self.assertEqual({s["since"] for s in by.values()}, {"3.13.0"})
+        self.assertEqual({s["since"] for s in by.values()}, {"3.13.0", "3.14.0"})
+        self.assertEqual(sorted(i for i, s in by.items() if s["since"] == "3.14.0"), sorted([
+            "lane-infer", "approvals-deploy-retire", "branch-flow-mode", "knowledge-sync-declare",
+            "judges-budget-ignored", "global-patch-lane", "evidence-into-changes", "checks-overrides-known"]))
+        self.assertTrue(by["global-patch-lane"]["human"] and by["evidence-into-changes"]["human"])
+        self.assertTrue(by["checks-overrides-known"]["report_only"])
 
 
 if __name__ == "__main__":

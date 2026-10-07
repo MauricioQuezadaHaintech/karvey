@@ -8,7 +8,7 @@
     "plugins/karvey/hooks/*.sh",
     "plugins/karvey/skills/karvey/hooks/*.sh",
     "plugins/karvey/scripts/karvey_lib/{defaults,vocabulary}.json",
-    "plugins/karvey/scripts/karvey_lib/{guards,karvey_hooks,project,approval}.py"
+    "plugins/karvey/scripts/karvey_lib/{guards,karvey_hooks,project,approval,lanes,modes}.py"
   ],
   "files": {
     "plugins/karvey/hooks/hooks.json": "2c8169c04eb12d9014c842ce3f536bd0f401b3c3f6f8c2874626cabc529cc2f2",
