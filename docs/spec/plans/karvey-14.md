@@ -13,7 +13,7 @@ Reglas que valen para todas las olas:
 - **Se aprovecha lo hecho.** wave2 y wave3 tienen más de 300 commits fuera de main; se aprovechan, no se rehacen.
 - **Núcleo chico.** Lo que no se usa en casi todos los cambios va a extensiones.
 - **Repo público neutral.** Sin nombres internos: las herramientas y sistemas internos se nombran de forma genérica.
-- **Seguimiento.** Cada ola es un Epic en el tracker del dueño, con sus features y el tiempo registrado. (Epic TSK-13734, olas TSK-13735 a TSK-13740)
+- **Seguimiento.** El plan es un Epic en el tracker del dueño, cada ola una feature con sus tareas, estimaciones y tiempo registrado (ver «Seguimiento en el tracker» al final).
 
 ## Metas (se miden al cerrar cada ola, comparando con la línea base)
 
@@ -184,3 +184,21 @@ Cada punto es un cambio propio, en el orden en que haga falta:
 - **Rebase de wave2 sobre main.** Está 22 commits atrás, y hubo hotfixes de aprobación en ese tramo. Puede haber conflictos en `guards.py` y `karvey-state.py`.
 - **Revisión por tarea con otro modelo.** Sube el costo de tokens; la medición dice si compensa.
 - **Ruptura en 4.0.0.** Los proyectos con cambios en curso necesitan migración probada en dry-run sobre un proyecto real antes de publicar.
+
+## Aprobación
+
+Aprobado por Mauricio Quezada Ibáñez el 13-12-2026 (D-56): «si, tienes que registrarlo en tarien con sus epicas y todo, organizalo para que uses tarien como herramienta de project management».
+
+## Seguimiento en el tracker
+
+Proyecto «Dev Sprints Método Karvey», tablero «Karvey 14 (3.13.5 → 4.x)». Un sprint por ola; las olas futuras esperan en el backlog, cada una «espera a» la anterior.
+
+| Ola | Feature | Tareas |
+|---|---|---|
+| Epic | TSK-13734 | revisión del documento fuente TSK-13733 (cerrada) |
+| 0 · 3.13.5 | TSK-13735 (sprint «Ola 0») | 13741 tracker + D-56 · 13742 PR #34 · 13743 protección de main · bug 13744 CI pg-31 · 13746 archivar changes + PRs #26/#29 · 13747 higiene de ramas · 13748 ramas en pausa · 13749 línea base · 13750 release |
+| 1 · 3.14.0 | TSK-13736 | 13751–13756 |
+| 2 · 3.15.0 | TSK-13737 | 13757–13762 |
+| 3 · 3.16.0 | TSK-13738 | 13763–13769 |
+| 4 · 4.0.0 | TSK-13739 | 13770–13775 |
+| 5 · 4.1.x | TSK-13740 | 13776–13782 (relacionada con TSK-3561) |
