@@ -5,7 +5,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/) + human/AI trace
 ## [Unreleased]
 
 ### Fixed
-- BUG-172 — the workflow that closes external PRs starts again: `actions/github-script` pinned to v9.0.0 by commit SHA (the floating v7 ran on node20); a test keeps every workflow action pinned by SHA.
+- BUG-172 — external PRs are closed again: since 2026-12-02 GitHub blocks `pull_request_target` by default on public repositories, so `close-external-prs` now runs hourly on a schedule (base-repo context, never a PR's code) and closes PRs whose author is not owner, member or collaborator; `actions/github-script` pinned to v9.0.0 by commit SHA. Tests keep every workflow off `pull_request_target` and every action pinned by SHA.
 
 > 👤 Human owner: Mauricio Quezada Ibáñez <mauricio.quezada@haintech.cl>
 > 🤖 AI-assisted: Claude Opus 5.5
