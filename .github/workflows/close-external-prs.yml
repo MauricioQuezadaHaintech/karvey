@@ -17,7 +17,8 @@ jobs:
     if: ${{ !contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.pull_request.author_association) }}
     steps:
       - name: Comment and close
-        uses: actions/github-script@v7
+        # pinned by commit SHA like lint.yml; v7 ran on node20 and the workflow stopped starting (BUG-172)
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         with:
           script: |
             const pr = context.payload.pull_request;

@@ -4,6 +4,13 @@ Format based on [Keep a Changelog](https://keepachangelog.com/) + human/AI trace
 
 ## [Unreleased]
 
+### Fixed
+- BUG-172 — the workflow that closes external PRs starts again: `actions/github-script` pinned to v9.0.0 by commit SHA (the floating v7 ran on node20); a test keeps every workflow action pinned by SHA.
+
+> 👤 Human owner: Mauricio Quezada Ibáñez <mauricio.quezada@haintech.cl>
+> 🤖 AI-assisted: Claude Opus 5.5
+> 🔗 Change: Karvey 14 · Wave 0 (BUG-172) · Karvey phase: impl, test · Apache 2.0
+
 ## [3.13.5] - 2026-12-13 — hotfix (Karvey 14, Wave 0)
 
 ### Why

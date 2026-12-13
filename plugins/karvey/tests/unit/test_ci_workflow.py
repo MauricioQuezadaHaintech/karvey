@@ -70,9 +70,6 @@ class TablesRunOnce(unittest.TestCase):
         self.assertIn('"${KARVEY_SKIP_TABLES:-}" != "1"', text)
 
 
-if __name__ == "__main__":
-    unittest.main()
-
 
 @unittest.skipUnless(WORKFLOW.is_file(), "not this repository")
 class MinimumPython(unittest.TestCase):
@@ -89,4 +86,31 @@ class MinimumPython(unittest.TestCase):
         os_line = re.search(r"os:\s*\[([^\]]*)\]", self.job).group(1)
         self.assertNotIn("ubuntu-latest", os_line)
         self.assertRegex(os_line, r"ubuntu-2[24]\.04")
+
+
+WORKFLOWS = _path.REPO_ROOT / ".github" / "workflows"
+
+
+@unittest.skipUnless(WORKFLOW.is_file(), "not this repository")
+class PinnedActions(unittest.TestCase):
+    """BUG-172: every action of every workflow is pinned by a full commit SHA (a floating tag let close-external-prs
+    keep a node20 action until it stopped starting)."""
+
+    def test_every_uses_is_a_full_sha(self):
+        files = sorted(WORKFLOWS.glob("*.yml"))
+        self.assertTrue(files)
+        found = 0
+        for wf in files:
+            for line in wf.read_text(encoding="utf-8").splitlines():
+                m = re.match(r"^\s*(?:-\s*)?uses:\s*([^\s#]+)", line)
+                if not m or m.group(1).startswith("./"):
+                    continue
+                found += 1
+                with self.subTest(workflow=wf.name, uses=m.group(1)):
+                    self.assertRegex(m.group(1), r"@[0-9a-f]{40}$")
+        self.assertGreater(found, 0, "no action found: the parser no longer matches the workflows")
+
+
+if __name__ == "__main__":
+    unittest.main()
 

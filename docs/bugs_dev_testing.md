@@ -2612,3 +2612,35 @@ that has it); red without the fix. Indexed in `plugins/karvey/tests/regression/t
 |------|-------|------------------------|------|
 | 2026-12-13 | RESUELTO | Mauricio Quezada Ibáñez + Claude Opus 5.5 | hotfix 3.13.5 (Karvey 14, Wave 0) |
 
+## BUG-172 — The workflow that closes external PRs stopped starting
+- **Priority:** medium
+- **Detected:** 2026-12-13 (PR #35, run 49114533464) · **Component:** .github/workflows/close-external-prs.yml
+- **Change / origin:** field report — CI of PR #35; Karvey 14, Wave 0 (tracker TSK-13743)
+- **Tracker:** TSK-13743
+- **Current state:** RESUELTO
+
+### Reproduction
+Open a PR: `Close external PRs` (pull_request_target) ends in `startup_failure` with no job ("This run likely failed
+because of a workflow file issue"); until 2026-11-11 the same file ended `skipped` for the owner's PRs.
+
+### Actual vs expected
+- Actual: the workflow does not start, so a PR from an outside contributor would not be closed automatically.
+- Expected: it starts on every PR and skips the owner's and collaborators' PRs.
+
+### Root cause
+The workflow used the floating tag `actions/github-script@v7` (runtime node20), while `lint.yml` pins every action by
+commit SHA. The file did not change between the last good run and the failure; the action's runtime did.
+
+### Fix
+`actions/github-script` pinned to v9.0.0 by commit SHA (runtime node24); the script uses only `github.rest.*`, which v9
+keeps. Verified by the next PR's run of the workflow (expected: `skipped`, not `startup_failure`).
+
+### Regression test
+`plugins/karvey/tests/unit/test_ci_workflow.py` (`PinnedActions`: every `uses:` of every workflow is a full commit
+SHA); red without the fix. Indexed in `plugins/karvey/tests/regression/test_incidents.py`.
+
+### State history
+| Date | State | By (human + AI model) | Note |
+|------|-------|------------------------|------|
+| 2026-12-13 | RESUELTO | Mauricio Quezada Ibáñez + Claude Opus 5.5 | Karvey 14, Wave 0 (`fix/ci-close-external-prs`) |
+
