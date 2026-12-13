@@ -93,8 +93,7 @@ WORKFLOWS = _path.REPO_ROOT / ".github" / "workflows"
 
 @unittest.skipUnless(WORKFLOW.is_file(), "not this repository")
 class PinnedActions(unittest.TestCase):
-    """BUG-172: every action of every workflow is pinned by a full commit SHA (a floating tag let close-external-prs
-    keep a node20 action until it stopped starting)."""
+    """Every action of every workflow is pinned by a full commit SHA (QA of BUG-172: no floating tag)."""
 
     def test_every_uses_is_a_full_sha(self):
         files = sorted(WORKFLOWS.glob("*.yml"))
@@ -109,6 +108,26 @@ class PinnedActions(unittest.TestCase):
                 with self.subTest(workflow=wf.name, uses=m.group(1)):
                     self.assertRegex(m.group(1), r"@[0-9a-f]{40}$")
         self.assertGreater(found, 0, "no action found: the parser no longer matches the workflows")
+
+
+
+@unittest.skipUnless(WORKFLOW.is_file(), "not this repository")
+class NoPullRequestTarget(unittest.TestCase):
+    """BUG-172: since 2026-12-02 GitHub blocks pull_request_target by default on public repositories (the run ends in
+    startup_failure with no job). No workflow relies on it; closing external PRs runs on a schedule."""
+
+    def test_no_workflow_uses_pull_request_target(self):
+        files = sorted(WORKFLOWS.glob("*.y*ml"))
+        self.assertTrue(files)
+        for wf in files:
+            with self.subTest(workflow=wf.name):
+                self.assertNotRegex(wf.read_text(encoding="utf-8"), r"(?m)^\s*pull_request_target\s*:")
+
+    def test_external_prs_are_closed_on_a_schedule(self):
+        text = (WORKFLOWS / "close-external-prs.yml").read_text(encoding="utf-8")
+        self.assertRegex(text, r"(?m)^\s*schedule:\s*$")
+        self.assertRegex(text, r'cron:\s*"[^"]+"')
+        self.assertIn('"OWNER", "MEMBER", "COLLABORATOR"', text)
 
 
 if __name__ == "__main__":

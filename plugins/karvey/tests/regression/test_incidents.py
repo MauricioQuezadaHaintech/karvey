@@ -443,7 +443,9 @@ INDEX = {
     "BUG-171": [  # field report: the CI tests job could not install python 3.9 on ubuntu-latest (26.04)
         ("unit", "test_ci_workflow.py", "MinimumPython.test_linux_runs_on_a_pinned_image_that_has_it"),
     ],
-    "BUG-172": [  # field report: the workflow that closes external PRs stopped starting (floating node20 action)
+    "BUG-172": [  # field report: the workflow that closes external PRs stopped starting (pull_request_target blocked)
+        ("unit", "test_ci_workflow.py", "NoPullRequestTarget.test_no_workflow_uses_pull_request_target"),
+        ("unit", "test_ci_workflow.py", "NoPullRequestTarget.test_external_prs_are_closed_on_a_schedule"),
         ("unit", "test_ci_workflow.py", "PinnedActions.test_every_uses_is_a_full_sha"),
     ],
 }

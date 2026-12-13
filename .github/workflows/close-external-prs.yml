@@ -3,47 +3,59 @@ name: Close external PRs
 # Karvey no acepta contribuciones vía PR. Este workflow cierra
 # automáticamente cualquier PR de quien no sea owner/colaborador,
 # redirigiendo a Discussions. Solo afecta a ESTE repo.
+#
+# BUG-172: corre por horario, no con pull_request_target. Desde el 2026-12-02 GitHub bloquea
+# pull_request_target por defecto en repos públicos (startup_failure sin jobs). Un horario corre
+# en el contexto del repo base y nunca toca código de un PR, así que no hace falta abrir ese evento.
 
 on:
-  pull_request_target:
-    types: [opened, reopened]
+  schedule:
+    - cron: "17 * * * *"
+  workflow_dispatch:
 
 permissions:
   pull-requests: write
 
 jobs:
   close:
-    runs-on: ubuntu-latest
-    if: ${{ !contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.pull_request.author_association) }}
+    runs-on: ubuntu-24.04
     steps:
       - name: Comment and close
-        # pinned by commit SHA like lint.yml; v7 ran on node20 and the workflow stopped starting (BUG-172)
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         with:
           script: |
-            const pr = context.payload.pull_request;
-            await github.rest.issues.createComment({
+            const inside = ["OWNER", "MEMBER", "COLLABORATOR"];
+            const open = await github.paginate(github.rest.pulls.list, {
               owner: context.repo.owner,
               repo: context.repo.repo,
-              issue_number: pr.number,
-              body: [
-                "¡Gracias por tu interés en **Karvey**! 🙌",
-                "",
-                "Este repositorio **no acepta contribuciones vía Pull Request**.",
-                "Karvey es un método propiedad de **HainTech** (marca registrada).",
-                "",
-                "Puedes **hacer fork y usarlo** libremente bajo la licencia Apache-2.0,",
-                "pero las modificaciones al repo original están cerradas.",
-                "",
-                "Si quieres comentar, sugerir o preguntar, usa **Discussions**:",
-                `https://github.com/${context.repo.owner}/${context.repo.repo}/discussions`,
-                "",
-                "_Este PR se cierra automáticamente._"
-              ].join("\n")
+              state: "open",
+              per_page: 100
             });
-            await github.rest.pulls.update({
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              pull_number: pr.number,
-              state: "closed"
-            });
+            for (const pr of open.filter(p => !inside.includes(p.author_association))) {
+              await github.rest.issues.createComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: pr.number,
+                body: [
+                  "¡Gracias por tu interés en **Karvey**! 🙌",
+                  "",
+                  "Este repositorio **no acepta contribuciones vía Pull Request**.",
+                  "Karvey es un método propiedad de **HainTech** (marca registrada).",
+                  "",
+                  "Puedes **hacer fork y usarlo** libremente bajo la licencia Apache-2.0,",
+                  "pero las modificaciones al repo original están cerradas.",
+                  "",
+                  "Si quieres comentar, sugerir o preguntar, usa **Discussions**:",
+                  `https://github.com/${context.repo.owner}/${context.repo.repo}/discussions`,
+                  "",
+                  "_Este PR se cierra automáticamente._"
+                ].join("\n")
+              });
+              await github.rest.pulls.update({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                pull_number: pr.number,
+                state: "closed"
+              });
+              core.info(`closed #${pr.number} (${pr.user.login}, ${pr.author_association})`);
+            }
