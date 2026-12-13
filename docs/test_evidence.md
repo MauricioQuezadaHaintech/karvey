@@ -371,5 +371,5 @@ Full gate (f7d5444): unit 1158 OK (1 skipped), regression 10 OK, tables 624/624,
 | `test_ci_workflow` (NoPullRequestTarget ×3, PinnedActions, MinimumPython…) | 11/11 OK; NoPullRequestTarget red with main's workflow |
 | Script against fake clients (owner, external, already commented, `keep-open`, a failing close) | owner untouched · external commented and closed · already commented only closed · `keep-open` skipped · failure isolated, run failed |
 | Live data | the open PRs are all `OWNER`: none would be closed |
-| After the merge | `workflow_dispatch` run and the first scheduled run (recorded in BUG-172 on close) |
+| After the merge | `workflow_dispatch` run 49122723566 on main (a0db98b): started and succeeded; the 4 open PRs (all OWNER) stay open |
 
