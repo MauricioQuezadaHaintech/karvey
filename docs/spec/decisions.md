@@ -326,6 +326,11 @@ corrected, not annotated at the end.
 - **Who / when:** Mauricio Quezada Ibáñez, 2026-10-06 (marker 17:38:18 UTC). **Words, verbatim:** «aprobado para producción prod-gate-scope PR #28 v3.12.1»
 - **What:** production OK for `prod-gate-scope` (hotfix 3.12.1), recorded by the approval hook from the typed prompt and in the release ledger, bound to the PR #28 head `19abd0d3b01eb748e13ab215aaed080789782391` with a 24 h expiry (D-35). PR #28 merged into the production branch as `415826e794976356586d5e7f428755f6b04eae05`; CI on that commit green (run 37505128788); the installed plugin reports 3.12.1.
 
+## D-49 — Production approval of project-upgrade (3.13.0)
+
+- **Who / when:** Mauricio Quezada Ibáñez, 2026-10-07 14:56 UTC. **Words, verbatim:** «aprobado para producción project-upgrade PR #25 v3.13.0» (recorded by the approval hook from the typed prompt; audit prompt hash `9c3f7954…`; written here at archive, 2026-12-13, from the release ledger).
+- **What:** production OK for `project-upgrade` (3.13.0), bound to head `e56c133`; released through PR #25, merge commit `f1cf2f8`; CI on `main` (run 37640993332) green.
+
 ## D-50 — Production approval by a listed proposal and a bare «apruebo»; one approval covers every listed change
 
 - **Who / when:** Mauricio Quezada Ibáñez, 2026-10-16. **Request, verbatim:** «es demasiado restrictuvo el tema de la aprobación [...] Esto es absurdo de verad, creo que es mejor que con un apruebo pida confirmación de los temas que está aprobando, pero no poner exactamente la palabra precisa.. además que si hay 2 grupos y apruebo todo, me pide ir uno por uno, eso retrasa todo, hace cada cosa mas burocrática sin sentido. si apruebo un plan o varios planes los estoy aprobando, por qué ir uno por uno, es un paso totalmente innecesario. Me aprece bien recordar o confirmar, por ejepmlo después de un apruebo o antes idealmente un mensaje del tipo "esta aprobación implica: 1, 2, 3 4" indicando lo que va a pasar después de la aprobación, eso recordría al humano para que sea conciente de qué está aprobando pero no detiene como está ahora.»
