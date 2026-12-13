@@ -2617,7 +2617,7 @@ that has it); red without the fix. Indexed in `plugins/karvey/tests/regression/t
 - **Detected:** 2026-12-13 (PR #35, run 49114533464) · **Component:** .github/workflows/close-external-prs.yml
 - **Change / origin:** field report — CI of PR #35; Karvey 14, Wave 0 (tracker TSK-13743)
 - **Tracker:** TSK-13743
-- **Current state:** RESUELTO
+- **Current state:** EN FIX (fix merged; RESUELTO once the first run after the merge ends `skipped`)
 
 ### Reproduction
 Open a PR: `Close external PRs` (pull_request_target) ends in `startup_failure` with no job ("This run likely failed
@@ -2628,7 +2628,7 @@ because of a workflow file issue"); until 2026-11-11 the same file ended `skippe
 - Expected: it starts on every PR and skips the owner's and collaborators' PRs.
 
 ### Root cause
-The workflow used the floating tag `actions/github-script@v7` (runtime node20), while `lint.yml` pins every action by
+Likely (not proven: the failed run reports only "a workflow file issue" and has no check run): the workflow used the floating tag `actions/github-script@v7` (runtime node20), while `lint.yml` pins every action by
 commit SHA. The file did not change between the last good run and the failure; the action's runtime did.
 
 ### Fix
@@ -2642,5 +2642,5 @@ SHA); red without the fix. Indexed in `plugins/karvey/tests/regression/test_inci
 ### State history
 | Date | State | By (human + AI model) | Note |
 |------|-------|------------------------|------|
-| 2026-12-13 | RESUELTO | Mauricio Quezada Ibáñez + Claude Opus 5.5 | Karvey 14, Wave 0 (`fix/ci-close-external-prs`) |
+| 2026-12-13 | EN FIX | Mauricio Quezada Ibáñez + Claude Opus 5.5 | Karvey 14, Wave 0 (`fix/ci-close-external-prs`, PR #36); QA-10: verify on the first run after the merge |
 
