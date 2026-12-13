@@ -2543,3 +2543,40 @@ red without the fix. Indexed in `plugins/karvey/tests/regression/test_incidents.
 |------|-------|------------------------|------|
 | 2026-11-11 | RESUELTO | Mauricio Quezada Ibáñez + Claude Opus 5.5 | field report; branch `fix/bug170-proposal-older-hooks` (PR #34) |
 | 2026-12-13 | RESUELTO | Mauricio Quezada Ibáñez + Claude Opus 5.5 | carried into hotfix 3.13.5 (Karvey 14, Wave 0) |
+
+## BUG-169 — A functional re-run of the guard tables failed main on the 1 s speed limit
+- **Priority:** high
+- **Detected:** 2026-11-20 (CI run 44805672235, merge of PR #33) · **Component:** plugins/karvey/tests/hooks/run_tables.py, plugins/karvey/tests/unit/test_upgrade_steps.py (`LegacyShims`)
+- **Change / origin:** field report — CI of `main` red on 128c9ce; Karvey 14, Wave 0 (tracker TSK-13744)
+- **Tracker:** TSK-13744
+- **Current state:** RESUELTO
+
+### Reproduction
+CI of `main` on 128c9ce, jobs `tests (macos-latest, 3.9)` and `tests (ubuntu-latest, 3.9)`:
+`FAIL: test_the_guard_tables_still_pass (test_upgrade_steps.LegacyShims)` → `FAIL plan-gate/pg-31-destructive: took
+1.03 s (limit 1.00 s)`. The same case takes 0.10 s locally.
+
+### Actual vs expected
+- Actual: the 1 s per-case limit, a speed check, also ran inside a functional test that re-runs the plan-gate and
+  git-flow tables nested in the unit suite (1153 tests) on a shared runner, without any time factor; one slow process
+  start failed `main`.
+- Expected: the nested re-run checks behaviour only; the speed limit stays where it belongs, in the dedicated tables
+  step of the CI (which passed in the same run).
+
+### Root cause
+`run_tables.py` had no way to turn its speed check off, so every caller measured speed, including one that only needed
+to prove the tables still pass after the legacy-shims upgrade step.
+
+### Fix
+`run_tables.py --no-time-limit` keeps every behavioural check and skips the per-case time limit; `LegacyShims`
+re-runs the tables with it. The CI tables step is unchanged and still measures the limit.
+
+### Regression test
+`plugins/karvey/tests/unit/test_tables_time_limit.py` (`TimeLimit`: the limit still applies by default, the flag
+turns it off, the CLI accepts it, the nested re-run uses it); red without the fix. Indexed in
+`plugins/karvey/tests/regression/test_incidents.py`.
+
+### State history
+| Date | State | By (human + AI model) | Note |
+|------|-------|------------------------|------|
+| 2026-12-13 | RESUELTO | Mauricio Quezada Ibáñez + Claude Opus 5.5 | hotfix 3.13.5 (Karvey 14, Wave 0) |

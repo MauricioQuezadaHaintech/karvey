@@ -90,6 +90,7 @@ Last updated: 2026-10-05 (prod-gate-scope, hotfix 3.12.1: BUG-138..144 RESUELTO 
 | BUG-166 | karvey | high | The pipeline-approval check asked Azure DevOps without a token resource and blocked every approval | approval-by-name / F-15 | RESUELTO | plugins/karvey/tests/unit/test_prodgate_pipeline.py (indexed in plugins/karvey/tests/regression/test_incidents.py) | approval-by-name (hotfix 3.13.3) |
 | BUG-167 | karvey | high | A release reached production without a QA review | approval-by-name / F-16 | RESUELTO | plugins/karvey/tests/unit/test_qa_before_prod.py, table pg7-01 (indexed in plugins/karvey/tests/regression/test_incidents.py) | approval-by-name (hotfix 3.13.4) |
 | BUG-168 | karvey | high | A plan approved for the whole project did not count as the production approval | approval-by-name / F-17 | RESUELTO | plugins/karvey/tests/unit/test_qa_before_prod.py (indexed in plugins/karvey/tests/regression/test_incidents.py) | approval-by-name (hotfix 3.13.4) |
+| BUG-169 | karvey | high | A functional re-run of the guard tables failed main on the 1 s speed limit | field report (CI of main, TSK-13744) | RESUELTO | plugins/karvey/tests/unit/test_tables_time_limit.py (indexed in plugins/karvey/tests/regression/test_incidents.py) | hotfix/3.13.5 |
 | BUG-170 | karvey | high | A session opened before a plugin update could not approve a release proposal (forged or corrupt) | field report | RESUELTO | plugins/karvey/tests/unit/test_release_proposal.py (indexed in plugins/karvey/tests/regression/test_incidents.py) | fix/bug170-proposal-older-hooks |
 
 ## Summary by state
@@ -99,7 +100,7 @@ Last updated: 2026-10-05 (prod-gate-scope, hotfix 3.12.1: BUG-138..144 RESUELTO 
 | DETECTADO | 0 | — |
 | DIAGNOSTICADO | 0 | — |
 | EN FIX | 0 | — |
-| RESUELTO | 83 | BUG-01 .. BUG-51, BUG-138 .. BUG-168, BUG-170 |
+| RESUELTO | 84 | BUG-01 .. BUG-51, BUG-138 .. BUG-170 |
 | REABIERTO | 0 | — |
 
-Next number: **BUG-169** (BUG-170 is taken) (BUG-52 .. BUG-137 are held by other branches; check every branch before adding one).
+Next number: **BUG-171** (BUG-52 .. BUG-137 are held by other branches; check every branch before adding one).

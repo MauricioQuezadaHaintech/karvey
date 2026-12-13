@@ -1,4 +1,4 @@
-"""Regression index BUG-05..BUG-51, BUG-138..BUG-168, BUG-170 (architecture §6.4, REQ-W1-107, E1.F14.T3).
+"""Regression index BUG-05..BUG-51, BUG-138..BUG-170 (architecture §6.4, REQ-W1-107, E1.F14.T3).
 
 Each incident names the check that proves its fix. This file does not re-run those checks' own suites (CI
 runs them: the unit suite, the guard tables, test-hooks.sh and the node page tests). It fails when:
@@ -431,6 +431,10 @@ INDEX = {
         ("unit", "test_qa_before_prod.py",
          "ProjectPlanIsTheProdApproval.test_a_plan_approved_for_the_whole_project_releases_the_change"),
         ("unit", "test_qa_before_prod.py", "ProjectPlanIsTheProdApproval.test_a_stop_after_the_project_plan_withdraws_it"),
+    ],
+    "BUG-169": [  # field report: a nested functional re-run of the tables failed main on the 1 s speed limit
+        ("unit", "test_tables_time_limit.py", "TimeLimit.test_no_time_limit_checks_behaviour_only"),
+        ("unit", "test_tables_time_limit.py", "TimeLimit.test_the_nested_rerun_in_legacy_shims_uses_it"),
     ],
     "BUG-170": [  # field report: a session on older hooks approves a proposal written by the installed version
         ("unit", "test_release_proposal.py", "Security.test_a_session_on_older_hooks_accepts_the_proposal"),

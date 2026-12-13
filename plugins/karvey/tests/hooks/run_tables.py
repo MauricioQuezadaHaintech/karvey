@@ -77,6 +77,9 @@ try:
     TIME_FACTOR = max(1.0, float(os.environ.get("KARVEY_TABLES_TIME_FACTOR") or 1))
 except ValueError:
     TIME_FACTOR = 1.0
+# Off with --no-time-limit: a functional re-run of the tables from inside another suite (BUG-169) checks behaviour,
+# not speed; the dedicated tables step of the CI keeps measuring the 1 s limit.
+CHECK_TIME = True
 sys.path.insert(0, str(PLUGIN_ROOT / "scripts"))
 from karvey_lib import approval  # noqa: E402
 from karvey_lib import __version__ as INSTALLED  # noqa: E402
@@ -458,7 +461,7 @@ def assert_expect(expect, rc, out, err, created, duration, tags):
     limit = expect.get("max_s", None if "network" in tags else 1.0)
     if limit is not None:
         limit *= TIME_FACTOR
-    if limit is not None and duration >= limit:
+    if CHECK_TIME and limit is not None and duration >= limit:
         problems.append("took %.2f s (limit %.2f s)" % (duration, limit))
     return problems
 
@@ -605,7 +608,11 @@ def main(argv=None):
     ap.add_argument("--junit", help="write a JUnit XML report")
     ap.add_argument("--keep", action="store_true", help="keep the per-case temp dirs")
     ap.add_argument("-v", "--verbose", action="store_true")
+    ap.add_argument("--no-time-limit", action="store_true",
+                    help="check behaviour only, not the per-case time limit (a re-run nested in another suite, BUG-169)")
     args = ap.parse_args(argv)
+    global CHECK_TIME
+    CHECK_TIME = not args.no_time_limit
 
     stub_problems = check_stubs()
     if stub_problems:

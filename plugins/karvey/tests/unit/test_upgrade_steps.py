@@ -190,9 +190,10 @@ class LegacyShims(FixtureCase):
 
     @unittest.skipIf(os.environ.get("KARVEY_SKIP_TABLES") == "1", "KARVEY_SKIP_TABLES=1")
     def test_the_guard_tables_still_pass(self):
+        # behaviour only: the 1 s case limit is the dedicated tables step's job, not a nested re-run's (BUG-169)
         self.apply(["legacy-shims"])
         cp = subprocess.run([sys.executable, str(_path.TESTS_DIR / "hooks" / "run_tables.py"), "--only", "plan-gate",
-                             "--only", "git-flow"], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=600)
+                             "--only", "git-flow", "--no-time-limit"], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=600)
         self.assertEqual(cp.returncode, 0, cp.stdout.decode()[-2000:])
 
 
