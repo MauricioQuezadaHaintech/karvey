@@ -2650,8 +2650,11 @@ schedule trigger was never observed (QA-22 had pointed this out). The close now 
 («Plugin lint and tests») completes on any PR, through `workflow_run`. That trigger runs in the base repository's
 context and the default policy does not block it. Its payload lists no PR for forks, so the script still scans every
 open PR. A concurrency group keeps two runs from commenting the same PR twice. The schedule stays as a fallback.
-Limit: a first-time contributor's fork PR runs its CI only after the owner approves it, so such a PR is closed after
-that approval or at a scheduled run.
+Limit (QA-26 of PR #40): the repository asks the owner to approve the CI of every first-time contributor, so such a
+PR triggers nothing until then, and the schedule does not fire: **today a first-time contributor's PR is closed by
+hand** (or when the owner approves its CI). Closing it at once would need a repository event policy that allows
+`pull_request_target` for this one workflow (the documented way; safe here because the job never checks out PR code)
+— a security setting the owner decides.
 
 ### Regression test
 `plugins/karvey/tests/unit/test_ci_workflow.py`:

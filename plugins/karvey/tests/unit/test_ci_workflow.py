@@ -132,6 +132,8 @@ class NoPullRequestTarget(unittest.TestCase):
         self.assertIn('workflows: ["Plugin lint and tests"]', text)
         lint_name = re.search(r"(?m)^name:\s*(.+)$", WORKFLOW.read_text(encoding="utf-8")).group(1).strip()
         self.assertEqual(lint_name, "Plugin lint and tests")  # the trigger names that workflow exactly
+        # runs are serialized, never cancelled mid-way, so the next run sees the previous run's marker
+        self.assertRegex(text, r"(?m)^concurrency:\s*\n\s+group:\s*close-external-prs\s*\n\s+cancel-in-progress:\s*false")
         self.assertRegex(text, r'cron:\s*"[^"]+"')
         self.assertIn('"OWNER", "MEMBER", "COLLABORATOR"', text)
 
