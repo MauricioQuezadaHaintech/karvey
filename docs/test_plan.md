@@ -84,7 +84,7 @@ case runs the real dispatcher (`hooks/karvey-hook.sh`) or the library in process
 
 # Test Plan: approval-by-name (hotfix 3.13.1)
 
-Contract: `docs/spec/changes/approval-by-name/architecture.md` §6. Target `cli`; every case runs the real
+Contract: `docs/spec/changes/archive/2026-12-13-approval-by-name/architecture.md` §6. Target `cli`; every case runs the real
 dispatcher (`karvey_hooks.dispatch` / `hooks/karvey-hook.sh`) in throw-away git worlds with sibling clones.
 
 | Area | Requirements | Cases |

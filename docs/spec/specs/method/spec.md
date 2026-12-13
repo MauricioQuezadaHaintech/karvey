@@ -385,7 +385,7 @@ Traced to `docs/spec/changes/archive/2026-10-06-prod-gate-scope/prd.md`.
 
 ## ADDED by `project-upgrade` (release after 3.12.0, merged 2026-12-13)
 
-Traced to `docs/spec/changes/project-upgrade/prd.md` · Decision D-20.
+Traced to `docs/spec/changes/archive/2026-12-13-project-upgrade/prd.md` · Decision D-20.
 
 ### The once-per-version offer
 
@@ -439,7 +439,7 @@ Traced to `docs/spec/changes/project-upgrade/prd.md` · Decision D-20.
 
 ## ADDED by `approval-by-name` (3.13.1, merged 2026-12-13)
 
-Traced to `docs/spec/changes/approval-by-name/prd.md`.
+Traced to `docs/spec/changes/archive/2026-12-13-approval-by-name/prd.md`.
 
 ### A production approval is recorded in the clone that owns the named change (F-01, BUG-158)
 
