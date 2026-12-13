@@ -127,6 +127,11 @@ class NoPullRequestTarget(unittest.TestCase):
     def test_external_prs_are_closed_on_a_schedule(self):
         text = (WORKFLOWS / "close-external-prs.yml").read_text(encoding="utf-8")
         self.assertRegex(text, r"(?m)^\s*schedule:\s*$")
+        # BUG-172 reopened: the schedule never fired; the CI workflow's completion triggers the close too
+        self.assertRegex(text, r"(?m)^\s*workflow_run:\s*$")
+        self.assertIn('workflows: ["Plugin lint and tests"]', text)
+        lint_name = re.search(r"(?m)^name:\s*(.+)$", WORKFLOW.read_text(encoding="utf-8")).group(1).strip()
+        self.assertEqual(lint_name, "Plugin lint and tests")  # the trigger names that workflow exactly
         self.assertRegex(text, r'cron:\s*"[^"]+"')
         self.assertIn('"OWNER", "MEMBER", "COLLABORATOR"', text)
 

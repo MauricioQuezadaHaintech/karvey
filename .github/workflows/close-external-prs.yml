@@ -11,10 +11,20 @@ name: Close external PRs
 # avisa por correo; si llega ese aviso, reactivarlo en Actions (o con un commit) para que siga cerrando.
 # Un PR externo que el dueño quiera mantener abierto lleva la etiqueta "keep-open".
 
+# The schedule alone never fired on this repo (2026-12-13, not even after re-enabling the workflow), so the close
+# also runs when the CI workflow finishes on any PR (workflow_run: base-repo context, not blocked by the default
+# policy). Its payload lists no PR for forks, so the script scans every open PR either way.
 on:
+  workflow_run:
+    workflows: ["Plugin lint and tests"]
+    types: [completed]
   schedule:
     - cron: "17 * * * *"
   workflow_dispatch:
+
+concurrency:
+  group: close-external-prs
+  cancel-in-progress: false
 
 permissions:
   pull-requests: write
