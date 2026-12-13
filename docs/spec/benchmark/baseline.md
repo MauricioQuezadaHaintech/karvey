@@ -10,6 +10,6 @@ make the method lighter or better is measured on that same work and compared wit
 
 ## Notes per run
 
-- **Baseline (3.13.5).** The plan named 3.13.4; 3.13.5 replaced it on 2026-12-13 with CI-only fixes (BUG-169, 170,
-  171), so the method the run measures is the same. The run needs the owner in the session, because questions and
+- **Baseline (3.13.5).** The plan named 3.13.4; 3.13.5 replaced it on 2026-12-13 with fixes only (BUG-169 and 171 in CI,
+  BUG-170 in how a release proposal from older hooks is read), no change of method, so the run measures the same method. The run needs the owner in the session, because questions and
   approvals are part of what is measured; it is scheduled, not yet run.

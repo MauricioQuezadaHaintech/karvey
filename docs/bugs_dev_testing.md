@@ -2656,4 +2656,4 @@ Both are indexed in `plugins/karvey/tests/regression/test_incidents.py`.
 |------|-------|------------------------|------|
 | 2026-12-13 | EN FIX | Mauricio Quezada Ibáñez + Claude Opus 5.5 | Karvey 14, Wave 0 (`fix/ci-close-external-prs`, PR #36): SHA pin, cause unproven (QA-10) |
 | 2026-12-13 | EN FIX | Mauricio Quezada Ibáñez + Claude Opus 5.5 | PR #37 still `startup_failure`: real cause is GitHub's 2026-12-02 default policy; moved to a schedule |
-| 2026-12-13 | RESUELTO | Mauricio Quezada Ibáñez + Claude Opus 5.5 | PR #38 merged (a0db98b); manual run 49122723566 on main started and succeeded, no owner PR closed |
+| 2026-12-13 | RESUELTO | Mauricio Quezada Ibáñez + Claude Opus 5.5 | PR #38 merged (a0db98b); manual run 49122723566 on main started and succeeded, no owner PR closed. The hourly schedule (first run due at :17) is checked by the health task of the tracker bug, not by this state |

@@ -82,7 +82,7 @@ Traced to `prd.md`.
 
 ## ADDED by `wave1-hardening` (3.12.0, merged 2026-09-26)
 
-Traced to `docs/spec/changes/wave1-hardening/prd.md`.
+Traced to `docs/spec/changes/archive/2026-09-26-wave1-hardening/prd.md`.
 
 ### Single phase state machine (R-01)
 
@@ -383,7 +383,7 @@ Traced to `docs/spec/changes/archive/2026-10-06-prod-gate-scope/prd.md`.
 - **REQ-HF-036** — The owner's personal files are aligned by a diff the owner applies. *(Traces: O-7 · F-23 · D-47, D-01, D-11)*
 - **REQ-HF-037** — A phase close never consumes a plan approval (audited); a change's approval lasts until the change is archived, a session-wide one for its session, both until the human says stop; only the production ledger keeps D-35. *(Traces: O-7, S-8 · F-26 · BUG-157 · D-47 · amends REQ-W1-016, REQ-HF-033)*
 
-## ADDED by `project-upgrade` (release after 3.12.0, merged 2026-12-13)
+## ADDED by `project-upgrade` (3.13.0, merged 2026-10-07)
 
 Traced to `docs/spec/changes/archive/2026-12-13-project-upgrade/prd.md` · Decision D-20.
 
@@ -437,7 +437,7 @@ Traced to `docs/spec/changes/archive/2026-12-13-project-upgrade/prd.md` · Decis
 - **REQ-UP-031** — The catalogue is linted. The plugin linter SHALL validate the step catalogue against REQ-UP-008 (fields), REQ-UP-010 (read-only checks) and REQ-UP-016 (no non-human writes outside the project); the read-only check SHALL hold under import aliases, method-style file opens and the tools a step reaches through the read-only view. *(Traces: PRD §Goal · F-26 (rev. 2: the scan missed `Path.open("w")`, `os.open`, aliases and the state / config tools' writers))*
 - **REQ-UP-032** — Documented where people look. The method SHALL document the offer, the upgrade skill and the release rule in the plugin README (upgrade section), the hooks README (the offer) and the release's CHANGELOG entry. *(Traces: PRD §Goal)*
 
-## ADDED by `approval-by-name` (3.13.1, merged 2026-12-13)
+## ADDED by `approval-by-name` (3.13.1–3.13.5, merged 2026-10-16 … 2026-12-13)
 
 Traced to `docs/spec/changes/archive/2026-12-13-approval-by-name/prd.md`.
 
@@ -474,3 +474,22 @@ Traced to `docs/spec/changes/archive/2026-12-13-approval-by-name/prd.md`.
 - **REQ-AN-022** — `approve … prod` binds the listed commit; `check-prod` refuses a mismatch. *(Traces: F-11 · D-50 · D-35)*
 - **REQ-AN-023** — Talk about approvals is silent; only an approval attempt gets a not-recorded line. *(Traces: F-12 · BUG-162)*
 - **REQ-AN-024** — Deploy skill and rules show the block and ask for a plain approval; L-82 forbids instructing the exact phrase. *(Traces: F-11 · D-50)*
+
+### A change is approved once; follow-up commits are carried (F-13 — BUG-163, D-52, 3.13.2)
+
+- **REQ-AN-025** — While a production approval is complete and the change is not archived, `approve <id> prod --sha <new head>` moves it to the new commit without a new marker, records the move in `followups` and an audit line `prod-followup`; `check-prod` accepts the new commit; an archived change or a `reopen` still needs the human. *(Traces: F-13 · BUG-163 · D-52 · D-35; its 24 h limit superseded by REQ-AN-030)*
+- **REQ-AN-026** — The proposal-shown check counts the agent's text that carries the proposal id, or names a change the proposal lists, written after the proposal; a message naming neither still refuses. *(Traces: F-13 · BUG-163 · D-50)*
+- **REQ-AN-027** — A prompt hook running from an older cached Karvey says so once per session and version; a Karvey script started from an older cached copy re-runs from the installed version (never from a development checkout, never twice). *(Traces: F-13 · BUG-163)*
+- **REQ-AN-028** — Rules and `karvey-deploy` say the production OK is of the change and a follow-up commit is carried by the agent; lint L-84 fails a skill or rule saying a new commit needs a new OK, approval or proposal. *(Traces: F-13 · BUG-163 · L-84)*
+
+### One approval, the plan's; no clock (F-14, F-15 — BUG-164, BUG-165, BUG-166, D-54, 3.13.3)
+
+- **REQ-AN-029** — With no production marker but a live plan approval of the change or the project, `approve <id> prod` records the production approval from it (bound to `--sha`, evidence the plan marker) without consuming it; `check-prod` accepts it when the approval hook's audit line of that marker exists. *(Traces: F-14 · BUG-164 · D-54)*
+- **REQ-AN-030** — No clock on an approval: a release proposal stays approvable until approved, cancelled or replaced; a production approval stays valid until its change is archived or reopened; a legacy `expires_at` is ignored (supersedes the 24 h of REQ-AN-025 and D-35 and the 60 min of REQ-AN-017). *(Traces: F-14 · BUG-164 · D-54)*
+- **REQ-AN-031** — An answer is never lost: a short affirmative (up to three words before «si») approves; a proposal refused only because it was never shown stays pending, and the hook tells the agent to show that block once and wait. *(Traces: F-14 · BUG-164)*
+- **REQ-AN-032** — protect-paths treats `find` as read-only unless it carries a writing action (`-delete`, `-exec`, `-execdir`, `-ok`, `-okdir`, `-fprint*`, `-fls`). *(Traces: F-14 · BUG-165 · D-47)*
+- **REQ-AN-033** — When the prod-gate resolves the run of an Azure Pipelines approval it calls `az rest` with the Azure DevOps resource id, so the service answers JSON instead of its sign-in page. *(Traces: F-15 · BUG-166 · REQ-HF-012)*
+
+### No production without QA (F-16 — BUG-167, D-55, 3.13.4)
+
+- **REQ-AN-034** — `check-prod` refuses a release (missing `qa`) unless the release ledger holds a QA review recorded with `qa-pass` for the released commit, or for an ancestor whose delta touches only `docs/**` or a `*.md` at the repo root (renames count as delete + add); `qa-pass` refuses a review outside `docs/spec/changes/<id>/qa/` (symlinks included), one that does not name the commit, one without exactly one count line, an undeclared `--repo`, and one with open blocking findings; carrying or binding a production approval does not ask for QA; the refusal names the `qa-pass` command and says the human is not asked. *(Traces: F-16 · BUG-167 · D-55)*
