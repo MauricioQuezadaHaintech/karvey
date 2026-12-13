@@ -358,6 +358,7 @@ Red first: `test_qa_before_prod.QaBeforeProd.test_an_approved_release_without_qa
 | Bug | Evidence | Result |
 |---|---|---|
 | BUG-169 | `test_tables_time_limit.TimeLimit` (limit on by default; `--no-time-limit` checks behaviour only; CLI flag; every nested re-run in the unit suite passes it) | ✅ |
+| BUG-171 | `test_ci_workflow.MinimumPython` (3.9 in the matrix; Linux on a pinned image that has it) | ✅ |
 | BUG-170 | `test_release_proposal.Security.test_a_session_on_older_hooks_accepts_the_proposal`; the 3.13.2 `check_proposal` run against the new proposal shape (accepted), the null shape (refused) and a tampered one (refused) by the QA reviewer | ✅ |
 
 Red first: `TimeLimit` failed on the 128c9ce `run_tables.py`/`test_upgrade_steps.py` (3 failures, 1 error); the BUG-170 test failed with the 128c9ce `approval.py`.

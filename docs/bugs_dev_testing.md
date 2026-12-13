@@ -2581,3 +2581,34 @@ turns it off, the CLI accepts it, every nested re-run in the unit suite uses it)
 | Date | State | By (human + AI model) | Note |
 |------|-------|------------------------|------|
 | 2026-12-13 | RESUELTO | Mauricio Quezada Ibáñez + Claude Opus 5.5 | hotfix 3.13.5 (Karvey 14, Wave 0) |
+
+## BUG-171 — The CI tests job could not install python 3.9 on ubuntu-latest
+- **Priority:** high
+- **Detected:** 2026-12-13 (PR #35, run 49115112978) · **Component:** .github/workflows/lint.yml (`tests` matrix)
+- **Change / origin:** field report — CI of PR #35; Karvey 14, Wave 0
+- **Tracker:** TSK-13744 (same Wave 0 CI work)
+- **Current state:** RESUELTO
+
+### Reproduction
+Any run of `Plugin lint and tests` after `ubuntu-latest` moved to Ubuntu 26.04: job `tests (ubuntu-latest, 3.9)` fails
+at `actions/setup-python` with `The version '3.9' with architecture 'x64' was not found for Ubuntu 26.04`.
+
+### Actual vs expected
+- Actual: the job failed before running any test; with required checks on `main` (Wave 0) no PR could merge.
+- Expected: the plugin promises python >= 3.9 (README), so the matrix keeps a Linux job on 3.9 that can start.
+
+### Root cause
+The matrix used the floating image `ubuntu-latest`; its move to 26.04 dropped python 3.9 from setup-python's builds.
+
+### Fix
+The `tests` matrix pins `ubuntu-24.04` (macOS stays `macos-latest`, which still provides 3.9).
+
+### Regression test
+`plugins/karvey/tests/unit/test_ci_workflow.py` (`MinimumPython`: 3.9 stays in the matrix; Linux runs on a pinned image
+that has it); red without the fix. Indexed in `plugins/karvey/tests/regression/test_incidents.py`.
+
+### State history
+| Date | State | By (human + AI model) | Note |
+|------|-------|------------------------|------|
+| 2026-12-13 | RESUELTO | Mauricio Quezada Ibáñez + Claude Opus 5.5 | hotfix 3.13.5 (Karvey 14, Wave 0) |
+

@@ -16,11 +16,12 @@ before measuring the baseline.
 
 ### Fixed
 - BUG-169 — a functional re-run of the guard tables nested in another suite no longer fails on the 1 s per-case speed limit: `run_tables.py --no-time-limit` checks behaviour only, and the CI tables step keeps measuring the limit.
+- BUG-171 — the CI tests job pins `ubuntu-24.04`: `ubuntu-latest` (26.04) has no python 3.9 in setup-python, and the plugin supports python ≥ 3.9.
 - BUG-170 — a session opened before a plugin update can approve a release proposal again: the proposal keeps a far `expires_at` that earlier hooks require (the installed state tool had dropped it, so they refused it as forged); no check reads it since D-54. Human: Mauricio Quezada Ibáñez · AI: Claude Opus 5.5.
 
 > 👤 Human owner: Mauricio Quezada Ibáñez <mauricio.quezada@haintech.cl>
 > 🤖 AI-assisted: Claude Opus 5.5
-> 🔗 Change: Karvey 14 · Wave 0 (BUG-169, BUG-170) · Karvey phase: impl, test, deploy · Apache 2.0
+> 🔗 Change: Karvey 14 · Wave 0 (BUG-169, BUG-170, BUG-171) · Karvey phase: impl, test, deploy · Apache 2.0
 
 ## [3.13.4] - 2026-10-29 — hotfix
 

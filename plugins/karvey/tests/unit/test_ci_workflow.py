@@ -72,3 +72,21 @@ class TablesRunOnce(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+@unittest.skipUnless(WORKFLOW.is_file(), "not this repository")
+class MinimumPython(unittest.TestCase):
+    """BUG-171: the plugin promises python >= 3.9, and the tests job must still be able to install it."""
+
+    def setUp(self):
+        self.job = jobs()["tests"]
+
+    def test_the_minimum_python_is_in_the_matrix(self):
+        self.assertRegex(self.job, r"python:\s*\[[^\]]*'3\.9'")
+
+    def test_linux_runs_on_a_pinned_image_that_has_it(self):
+        # ubuntu-latest moved to 26.04, for which setup-python ships no 3.9: the job failed to start
+        os_line = re.search(r"os:\s*\[([^\]]*)\]", self.job).group(1)
+        self.assertNotIn("ubuntu-latest", os_line)
+        self.assertRegex(os_line, r"ubuntu-2[24]\.04")
+
