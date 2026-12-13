@@ -1,17 +1,19 @@
 # Board — agente-karvey
 
-| id | priority | task | state | updated | note |
-|---|---|---|---|---|---|
-| B-01 | high | Wave 1 `wave1-hardening` → Karvey 3.12.0 | in_progress (iteration 1 reopened at architecture rev 1, D-19; E1.F17 open) | 2026-09-25 | worked by ANOTHER session in ~/Dev/karvey (last commit 24-09 22:08; idle since); remaining: architecture rev 1 approval (owner), E1.F17, qa, E1.F16 |
-| B-02 | high | Owner: team-adapters prod phrase (E1.F15.T2) | done | 2026-09-25 | recorded in febcf59 (D-08); lint 0 errors (E1.F15.T3) |
-| B-03 | medium | Converge + archive `team-adapters` (QA NOT approved; BUG-05..17 now RESUELTO on the wave1 branch) | in_progress | 2026-09-24 11:17 -03 | archives after 3.12.0 merges |
-| B-04 | medium | Wave 2 (3.13 → 4.0): lanes, fewer gates, judges R-11, release per change, metrics | todo | 2026-09-24 11:17 -03 | needs owner decisions (panel §6) |
-| B-05 | low | Wave 3 (4.1) | todo | 2026-09-24 11:17 -03 | |
-| B-06 | low | HTML: add it / ja / fr / ko — **last, after all changes** (owner) | todo | 2026-09-24 11:17 -03 | |
-| B-07 | low | graphify `--update` — deferred to the wave1 archive (REQ-W1-062) | todo | 2026-09-24 11:17 -03 | 3.11.3/3.11.4 hotfix docs not yet in the graph |
-| B-08 | info | Matthew reported BUG-18 on 3.11.2 | done | 2026-09-24 11:17 -03 | already fixed in 3.11.3; owner given a message to forward (update to 3.11.4) |
-| B-09 | info | agente-kloketen: verify 3.11.4 on a real new session | awaiting-human | 2026-09-24 11:17 -03 | read-only check passed; real-session check pending the owner |
-| B-10 | info | Owner's local statusline `~/.claude/hooks/statusline-rotacion.sh` changed to 30/50 % on his explicit request (D-18) | done | 2026-09-24 12:05 -03 | not the plugin script; backup in session scratchpad; env ROTAR_CTX_{AMARILLO,ROJO}_PCT |
-| B-11 | high | New change `project-upgrade` (D-20): once-per-version ask → project upgrade plan | requirements generated; **awaiting owner approval** | 2026-09-25 12:07 | worktree ~/Dev/karvey-wt-project-upgrade, branch feature/project-upgrade @877f82b; 32 REQ-UP; D-20 + BL-51 recorded; REQ-UP-005 (no offer when plan empty) to confirm |
-| B-12 | medium | AG-12 cheap pieces (evidence wrapper, clean-context "fiscal" before qa.approved/done) | proposed, not decided | 2026-09-25 | owner asked about agent autonomy; propose as backlog after 3.12.0 |
-| B-13 | low | F-51 statusline stable launcher (README suggests a versioned path that goes stale) | folded into project-upgrade | 2026-09-25 | |
+**Source of truth: the owner's task tracker** (D-56). Project «Dev Sprints Método Karvey», board «Karvey 14 (3.13.5 → 4.x)», Epic **TSK-13734**. Every task lives there with owner, estimate, priority and explanation; time is logged per work block. This file only orients a cold session — if it disagrees with the tracker, the tracker wins.
+
+## Open wave: Wave 0 · 3.13.5 (feature TSK-13735, sprint «Ola 0», 13–19 Dec)
+
+| tracker | priority | task | state (2026-12-13) | note |
+|---|---|---|---|---|
+| TSK-13741 | high | Organize Karvey 14 in the tracker + record D-56 | in progress | this session |
+| TSK-13744 | high | Bug: CI of `main` red, `pg-31-destructive` 1.03 s > 1.00 s on Python 3.9 | todo | BUG-NN to assign in `docs/bugs_dev_testing.md`; blocks TSK-13743 |
+| TSK-13742 | high | PR #34 (BUG-170): rebase, `[Unreleased]` owner line, QA `qa-pass`, merge, install | todo | PR opened by another session; tell it once taken |
+| TSK-13743 | high | Require CI checks on `main` (admins included) | todo | waits on TSK-13744 |
+| TSK-13746 | normal | Archive approval-by-name + project-upgrade; PRs #26 and #29 | todo | PR #27 is another session's: do not touch |
+| TSK-13747 | normal | Branch hygiene: worktrees hf2..hf5, project-upgrade; fb0cf9e off local `main` | todo | the main clone is used by another session |
+| TSK-13748 | normal | mockup-conformance: close the half-done merge on its branch; pause wave3/mockup/living-docs | todo | |
+| TSK-13749 | high | Baseline: `karvey-benchmark` repo, fixed test change, run on 3.13.4 | todo | Wave 1 waits on it |
+| TSK-13750 | high | Release 3.13.5 (QA, prod OK covered by the plan, merge, install verified) | todo | waits on 13742, 13743, 13744 |
+
+Waves 1–5 (TSK-13736..13740) wait in the backlog, each "waiting on" the previous one.

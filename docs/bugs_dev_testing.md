@@ -2617,7 +2617,7 @@ that has it); red without the fix. Indexed in `plugins/karvey/tests/regression/t
 - **Detected:** 2026-12-13 (PR #35, run 49114533464) · **Component:** .github/workflows/close-external-prs.yml
 - **Change / origin:** field report — CI of PR #35; Karvey 14, Wave 0 (found while doing TSK-13743)
 - **Tracker:** TSK-13787
-- **Current state:** EN FIX (fix on `fix/bug172-close-external-prs-schedule`; RESUELTO once the first scheduled run after the merge succeeds)
+- **Current state:** RESUELTO
 
 ### Reproduction
 Open a PR: `Close external PRs` (pull_request_target) ends in `startup_failure` with no job and no log; until
@@ -2656,3 +2656,42 @@ Both are indexed in `plugins/karvey/tests/regression/test_incidents.py`.
 |------|-------|------------------------|------|
 | 2026-12-13 | EN FIX | Mauricio Quezada Ibáñez + Claude Opus 5.5 | Karvey 14, Wave 0 (`fix/ci-close-external-prs`, PR #36): SHA pin, cause unproven (QA-10) |
 | 2026-12-13 | EN FIX | Mauricio Quezada Ibáñez + Claude Opus 5.5 | PR #37 still `startup_failure`: real cause is GitHub's 2026-12-02 default policy; moved to a schedule |
+| 2026-12-13 | RESUELTO | Mauricio Quezada Ibáñez + Claude Opus 5.5 | PR #38 merged (a0db98b); manual run 49122723566 on main started and succeeded, no owner PR closed. The hourly schedule (first run due at :17) is checked by the health task of the tracker bug, not by this state |
+
+## BUG-173 — An archive PR cannot pass the prod-gate
+- **Priority:** medium
+- **Detected:** 2026-12-13 (PR #37) · **Component:** prod-gate (`karvey_lib/guards.py` `released_change`), `karvey-state.py qa-pass`
+- **Change / origin:** field report — Karvey 14, Wave 0 (TSK-13746)
+- **Tracker:** TSK-13789
+- **Current state:** DIAGNOSTICADO
+
+### Reproduction
+Archive a released change on `chore/archive-{id}` as `karvey-archive` says, open its PR and merge it.
+
+### Actual vs expected
+- Actual:
+  - The prod-gate resolves the released change from the head branch (`feature/<id>` only), from a `[Deploy] <id>` title, or from the only change in `deploying`.
+  - On the archive branch the change is no longer under `docs/spec/changes/<id>/`, so none of the three finds it.
+  - `qa-pass` refuses a review outside `docs/spec/changes/<id>/qa/`, which is where the archived change's reviews now live.
+  - The PR can only be merged by the human. PRs #26 and #29 (September and October 2026) stayed open for this reason.
+- Expected: the archive lane (`karvey-archive` step 8, docs only, no deploy) is recognised, and its QA can be recorded.
+
+### Root cause
+The prod-gate and `qa-pass` know only live change folders. The archive step moves the folder before its PR is
+merged, and the gate has no rule for the archive lane.
+
+### Fix
+To be decided in Wave 1. The likely shape has two parts:
+- the gate recognises `chore/archive-{id}` and the archived folder;
+- `qa-pass` accepts `docs/spec/changes/archive/<date>-<id>/qa/`.
+
+Until then, the human merges the archive PR. PR #37 was merged by the owner.
+
+### Regression test
+To be written with the fix: an archive PR resolves its change and its QA.
+
+### State history
+| Date | State | By (human + AI model) | Note |
+|------|-------|------------------------|------|
+| 2026-12-13 | DIAGNOSTICADO | Mauricio Quezada Ibáñez + Claude Opus 5.5 | found merging PR #37; fix routed to Wave 1 |
+

@@ -1,6 +1,6 @@
 # Test Plan: wave1-hardening
 
-> The contract is `docs/spec/changes/wave1-hardening/architecture.md` §6. This file maps each §6 row to how
+> The contract is `docs/spec/changes/archive/2026-09-26-wave1-hardening/architecture.md` §6. This file maps each §6 row to how
 > it is run; the results live in `docs/test_evidence.md`.
 
 ## Scope
@@ -55,7 +55,7 @@ Second pass after the architecture revision (D-19, revision 1), the E1.F17 fixes
 | ID | Suite | Command | Covers (§6) |
 |----|-------|---------|-------------|
 | UT-BE-04b | `subagent-prompt.json` table (7 cases, sp-01 also `nopy`) | `python3 plugins/karvey/tests/hooks/run_tables.py` | §6.1 (revision 2) |
-| MAN-01..10 | The 10 manual scripts, run by the owner with the agent, one throw-away repo each; four re-run after their fixes | evidence under `docs/spec/changes/wave1-hardening/qa/manual/` | §6.5 (revision 1) |
+| MAN-01..10 | The 10 manual scripts, run by the owner with the agent, one throw-away repo each; four re-run after their fixes | evidence under `docs/spec/changes/archive/2026-09-26-wave1-hardening/qa/manual/` | §6.5 (revision 1) |
 | IT-02b | CI on the pushed head of `feature/wave1-hardening` | `gh run list -b feature/wave1-hardening -L 1` | §1.11 |
 | BM-02 | Dispatcher latency: `pre-bash` again, `pre-agent` new | as in the benchmark row above, n=20 | baseline comparison |
 
@@ -65,7 +65,7 @@ E2E-04 (release PR through the prod-gate) and E2E-05 (archive) stay in `karvey-d
 
 # Test Plan: prod-gate-scope (hotfix 3.12.1)
 
-Contract: `docs/spec/changes/prod-gate-scope/architecture.md` §6. Target `cli` (Claude Code plugin); every
+Contract: `docs/spec/changes/archive/2026-10-06-prod-gate-scope/architecture.md` §6. Target `cli` (Claude Code plugin); every
 case runs the real dispatcher (`hooks/karvey-hook.sh`) or the library in process, in throw-away git worlds.
 
 | Area | Requirements | Cases |
@@ -84,7 +84,7 @@ case runs the real dispatcher (`hooks/karvey-hook.sh`) or the library in process
 
 # Test Plan: approval-by-name (hotfix 3.13.1)
 
-Contract: `docs/spec/changes/approval-by-name/architecture.md` §6. Target `cli`; every case runs the real
+Contract: `docs/spec/changes/archive/2026-12-13-approval-by-name/architecture.md` §6. Target `cli`; every case runs the real
 dispatcher (`karvey_hooks.dispatch` / `hooks/karvey-hook.sh`) in throw-away git worlds with sibling clones.
 
 | Area | Requirements | Cases |

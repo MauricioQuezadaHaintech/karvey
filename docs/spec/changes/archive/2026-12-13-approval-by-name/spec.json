@@ -142,7 +142,7 @@
     }
   ],
   "schema_version": 1,
-  "phase": "deploying",
+  "phase": "archived",
   "phase_history": [
     {
       "phase": "init",
@@ -185,7 +185,21 @@
     },
     {
       "phase": "deploying",
-      "entered_at": "2026-10-07T15:51:54+00:00"
+      "entered_at": "2026-10-07T15:51:54+00:00",
+      "exited_at": "2026-12-13T14:50:29+00:00"
+    },
+    {
+      "phase": "deployed",
+      "entered_at": "2026-12-13T14:50:29+00:00",
+      "exited_at": "2026-12-13T14:50:35+00:00",
+      "evidence": {
+        "pipeline_run": "https://github.com/MauricioQuezadaHaintech/karvey/actions/runs/49122716693",
+        "post_deploy_check": "pass"
+      }
+    },
+    {
+      "phase": "archived",
+      "entered_at": "2026-12-13T14:50:35+00:00"
     }
   ],
   "approvals": {
@@ -240,10 +254,25 @@
       "evidence": {
         "marker": "none"
       }
+    },
+    "prod": {
+      "by": "Mauricio Quezada Ibáñez",
+      "role": "human",
+      "date": "2026-12-13T14:50:29+00:00",
+      "ref": "https://github.com/MauricioQuezadaHaintech/karvey/pull/38",
+      "evidence": {
+        "marker": "approvals/_project.json",
+        "marker_created_at": "2026-12-13T13:06:38+00:00",
+        "prompt_excerpt": "si, tienes que registrarlo en tarien con sus epicas y todo, organizalo para que ",
+        "session": "0f8188c1-0291-4fdc-8027-3ed1b6ed61da",
+        "prompt_sha256": "69eec8164b2b14801a5e5db28d0e57ac8b3bed4b6cad10369cb82d44f49683ed"
+      },
+      "head_sha": "0a91d5a21d918e2784aefc9e9faee78419950bda",
+      "expires_at": null
     }
   },
   "created_at": "2026-10-07T15:14:32+00:00",
-  "updated_at": "2026-10-27T12:00:00+00:00",
+  "updated_at": "2026-12-13T14:50:35+00:00",
   "skipped": {
     "mockup": "hotfix lane, no UI: approval hook, state tool text and skill text only",
     "design_graphic": "no UI (hook and CLI text only)",

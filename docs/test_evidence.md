@@ -66,7 +66,7 @@ session in a throw-away repo, and several need resources this session does not h
 agent (`visible-version`), or interactive answers from a human (`init-not-now`, `settings-merge`,
 `settings-docs-branch`). The regression index still names a check for every incident (UT-BE-02); BUG-05's manual
 half (`impl-resume.md`) is among the pending scripts. Evidence goes to
-`docs/spec/changes/wave1-hardening/qa/manual/<script>-<date>.md` when they run.
+`docs/spec/changes/archive/2026-09-26-wave1-hardening/qa/manual/<script>-<date>.md` when they run.
 
 ## Performance benchmark (baseline)
 
@@ -137,7 +137,7 @@ tests (macos-latest, 3.9) success 192s · tests (macos-latest, 3.12) success 280
 | no-human-no-mapping | 081 | FAIL → BUG-25 | PASS (tracker lines by the regression tests) | `qa/manual/no-human-no-mapping-2026-09-25{,-rerun}.md` |
 | per-level-maps | 082 | FAIL → BUG-26 | PASS (tracker lines by the regression tests) | `qa/manual/per-level-maps-2026-09-25{,-rerun}.md` |
 
-Paths are under `docs/spec/changes/wave1-hardening/`.
+Paths are under `docs/spec/changes/archive/2026-09-26-wave1-hardening/`.
 
 ### PASS/FAIL per requirement area
 
@@ -371,5 +371,5 @@ Full gate (f7d5444): unit 1158 OK (1 skipped), regression 10 OK, tables 624/624,
 | `test_ci_workflow` (NoPullRequestTarget ×3, PinnedActions, MinimumPython…) | 11/11 OK; NoPullRequestTarget red with main's workflow |
 | Script against fake clients (owner, external, already commented, `keep-open`, a failing close) | owner untouched · external commented and closed · already commented only closed · `keep-open` skipped · failure isolated, run failed |
 | Live data | the open PRs are all `OWNER`: none would be closed |
-| After the merge | `workflow_dispatch` run and the first scheduled run (recorded in BUG-172 on close) |
+| After the merge | `workflow_dispatch` run 49122723566 on main (a0db98b): started and succeeded; the 4 open PRs (all OWNER) stay open |
 

@@ -5,7 +5,7 @@ Against the living spec `docs/spec/specs/method/spec.md` (capability `method`). 
 through `prod-gate-scope`'s spec-delta; they are cited as *amends* and the amendment is ADDED, so the merge order
 of the two changes does not matter.
 
-Summary: **ADDED 22** (REQ-AN-001..007, REQ-AN-010..024; revision 3, D-47: REQ-AN-013..015; revision 4, D-50: REQ-AN-016..024; REQ-AN-010, 011, 014 annotated by revision 4) · **MODIFIED 0** · **REMOVED 0**.
+Summary: **ADDED 32** (REQ-AN-001..007, REQ-AN-010..034; revisions for 3.13.2–3.13.4: REQ-AN-025..034 (D-52, D-54, D-55), added at archive (QA-18 of PR #37); revision 3, D-47: REQ-AN-013..015; revision 4, D-50: REQ-AN-016..024; REQ-AN-010, 011, 014 annotated by revision 4) · **MODIFIED 0** · **REMOVED 0**.
 
 ## ADDED Requirements
 
@@ -42,3 +42,22 @@ Traced to `docs/spec/changes/approval-by-name/prd.md`.
 - **REQ-AN-022** — `approve … prod` binds the listed commit; `check-prod` refuses a mismatch. *(Traces: F-11 · D-50 · D-35)*
 - **REQ-AN-023** — Talk about approvals is silent; only an approval attempt gets a not-recorded line. *(Traces: F-12 · BUG-162)*
 - **REQ-AN-024** — Deploy skill and rules show the block and ask for a plain approval; L-82 forbids instructing the exact phrase. *(Traces: F-11 · D-50)*
+
+### A change is approved once; follow-up commits are carried (F-13 — BUG-163, D-52, 3.13.2)
+
+- **REQ-AN-025** — A follow-up commit is carried, not asked again. WHILE a change's production approval is complete, unexpired (24 h) and the change is not archived, WHEN the agent runs `approve <id> prod --sha <new head>` (or `--repo <r> --sha <new head>`) for another commit of that change, the state tool SHALL move the approval to that commit without a new marker, keep the move in `followups` (`from`, `to`, `at`, `by`, `repo`) and write an audit line `prod-followup`; `check-prod` SHALL accept the new commit. An expired approval, an archived change or a `reopen` SHALL still need the human (D-35, D-36). *(Traces: F-13 · BUG-163 · D-52 · D-35)*
+- **REQ-AN-026** — A summary that names the change shows the proposal. The proposal-shown check SHALL count the agent's text that carries the proposal id, or that names a change the proposal lists in a message written after the proposal was created (5 s clock grain). A message naming neither SHALL still refuse the approval. *(Traces: F-13 · BUG-163 · D-50)*
+- **REQ-AN-027** — A session told when it runs an older Karvey. WHEN the prompt hook runs from a cached Karvey older than the installed one, it SHALL say so once per session and installed version; WHEN a Karvey script starts from an older cached copy, it SHALL re-run itself from the installed version (never from a development checkout, never twice). *(Traces: F-13 · BUG-163)*
+- **REQ-AN-028** — Rules never ask twice; lint L-84. The rules and `karvey-deploy` SHALL say the production OK is of the change and that a follow-up commit is carried by the agent; lint check L-84 SHALL fail a skill or rule saying a new commit needs a new OK, approval or proposal. *(Traces: F-13 · BUG-163 · L-84)*
+
+### One approval, the plan's; no clock (F-14, F-15 — BUG-164, BUG-165, BUG-166, D-54, 3.13.3)
+
+- **REQ-AN-029** — The approved plan is the production approval. WHEN `approve <id> prod` finds no production marker but a live plan approval of that change or of the project, it SHALL record the production approval from it (bound to `--sha`, evidence = the plan marker) and SHALL NOT consume the plan approval; `check-prod` SHALL accept it when the approval hook's audit line of that plan marker exists. *(Traces: F-14 · BUG-164 · D-54 (supersedes the plan ≠ production split of D-10))*
+- **REQ-AN-030** — No clock on an approval. A release proposal SHALL stay approvable until it is approved, cancelled or replaced (no deadline in its block); a production approval SHALL stay valid until its change is archived or reopened; a legacy `expires_at` SHALL be ignored. This supersedes the 24 h of REQ-AN-025 and D-35 and the 60 min of REQ-AN-017. *(Traces: F-14 · BUG-164 · D-54)*
+- **REQ-AN-031** — An answer is never lost. A short affirmative (up to three words before «si»: «te dije si») SHALL approve. A proposal refused only because the agent never showed it SHALL stay pending; the hook line SHALL tell the agent to show that block once and wait, never to regenerate it or to ask in other words. *(Traces: F-14 · BUG-164)*
+- **REQ-AN-032** — Reading is never blocked (BUG-165). protect-paths SHALL treat `find` as read-only unless it carries a writing action (`-delete`, `-exec`, `-execdir`, `-ok`, `-okdir`, `-fprint*`, `-fls`). *(Traces: F-14 · BUG-165 · D-47)*
+- **REQ-AN-033** — The pipeline-approval lookup authenticates (BUG-166). WHEN the prod-gate resolves the run of an Azure Pipelines approval it SHALL call `az rest` with `--resource 499b84ac-1321-427f-aa17-267ca6975798`, so Azure DevOps answers with JSON instead of its sign-in page. *(Traces: F-15 · BUG-166 · REQ-HF-012)*
+
+### No production without QA (F-16 — BUG-167, D-55, 3.13.4)
+
+- **REQ-AN-034** — The released commit is covered by a QA review. `check-prod` SHALL refuse a release (missing `qa`) unless the release ledger holds a QA review recorded with `qa-pass` for the released commit, or for an ancestor of it whose delta touches only `docs/**` or a `*.md` at the repo root (renames counted as delete + add). `qa-pass` SHALL refuse a review outside `docs/spec/changes/<id>/qa/` (symlinks included), one that does not name the commit, one with other than exactly one count line, a `--repo` the change does not declare, and one with open blocking findings. Carrying or binding a production approval SHALL NOT ask for QA. The refusal SHALL name the `qa-pass` command and say the human is not asked. *(Traces: F-16 · BUG-167 · D-55)*

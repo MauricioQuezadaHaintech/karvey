@@ -4,7 +4,7 @@
 > with the branch plugin, `claude --plugin-dir <this repo>/plugins/karvey`, inside a throw-away clone under
 > `$SCR` (the session's scratch directory), never in this repo or the user's home. A headless run is allowed
 > (`claude -p` with the same `--plugin-dir`) for the cases that ask no question. It FAILS if any line under
-> **Expected:** is not observed: file the evidence under `docs/spec/changes/project-upgrade/qa/manual/upgrade-skill-<date>.md`
+> **Expected:** is not observed: file the evidence under `docs/spec/changes/archive/2026-12-13-project-upgrade/qa/manual/upgrade-skill-<date>.md`
 > with PASS/FAIL per case and log a failure as a finding; never edit the script to match what happened.
 
 ## Setup
