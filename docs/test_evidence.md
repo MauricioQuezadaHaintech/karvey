@@ -364,3 +364,12 @@ Red first: `test_qa_before_prod.QaBeforeProd.test_an_approved_release_without_qa
 Red first: `TimeLimit` failed on the 128c9ce `run_tables.py`/`test_upgrade_steps.py` (3 failures, 1 error); the BUG-170 test failed with the 128c9ce `approval.py`.
 Full gate (f7d5444): unit 1158 OK (1 skipped), regression 10 OK, tables 624/624, test-hooks 67, page 22, lint 0 errors, validate 0 errors.
 
+## BUG-172 — closing external PRs (2026-12-13, `fix/bug172-close-external-prs-schedule`)
+
+| Check | Result |
+|---|---|
+| `test_ci_workflow` (NoPullRequestTarget ×3, PinnedActions, MinimumPython…) | 11/11 OK; NoPullRequestTarget red with main's workflow |
+| Script against fake clients (owner, external, already commented, `keep-open`, a failing close) | owner untouched · external commented and closed · already commented only closed · `keep-open` skipped · failure isolated, run failed |
+| Live data | the open PRs are all `OWNER`: none would be closed |
+| After the merge | `workflow_dispatch` run and the first scheduled run (recorded in BUG-172 on close) |
+
