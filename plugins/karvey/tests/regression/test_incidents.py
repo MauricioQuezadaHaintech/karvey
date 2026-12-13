@@ -1,4 +1,4 @@
-"""Regression index BUG-05..BUG-51, BUG-138..BUG-171 (architecture §6.4, REQ-W1-107, E1.F14.T3).
+"""Regression index BUG-05..BUG-51, BUG-138..BUG-172 (architecture §6.4, REQ-W1-107, E1.F14.T3).
 
 Each incident names the check that proves its fix. This file does not re-run those checks' own suites (CI
 runs them: the unit suite, the guard tables, test-hooks.sh and the node page tests). It fails when:
@@ -442,6 +442,9 @@ INDEX = {
     ],
     "BUG-171": [  # field report: the CI tests job could not install python 3.9 on ubuntu-latest (26.04)
         ("unit", "test_ci_workflow.py", "MinimumPython.test_linux_runs_on_a_pinned_image_that_has_it"),
+    ],
+    "BUG-172": [  # field report: the workflow that closes external PRs stopped starting (floating node20 action)
+        ("unit", "test_ci_workflow.py", "PinnedActions.test_every_uses_is_a_full_sha"),
     ],
 }
 AUTOMATED = {"lint", "table", "unit", "node", "hooks"}

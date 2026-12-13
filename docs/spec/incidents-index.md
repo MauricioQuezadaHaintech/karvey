@@ -93,6 +93,7 @@ Last updated: 2026-10-05 (prod-gate-scope, hotfix 3.12.1: BUG-138..144 RESUELTO 
 | BUG-169 | karvey | high | A functional re-run of the guard tables failed main on the 1 s speed limit | field report (CI of main, TSK-13744) | RESUELTO | plugins/karvey/tests/unit/test_tables_time_limit.py (indexed in plugins/karvey/tests/regression/test_incidents.py) | hotfix/3.13.5 |
 | BUG-170 | karvey | high | A session opened before a plugin update could not approve a release proposal (forged or corrupt) | field report | RESUELTO | plugins/karvey/tests/unit/test_release_proposal.py (indexed in plugins/karvey/tests/regression/test_incidents.py) | hotfix/3.13.5 (from PR #34) |
 | BUG-171 | karvey | high | The CI tests job could not install python 3.9 on ubuntu-latest (26.04) | field report (CI of PR #35) | RESUELTO | plugins/karvey/tests/unit/test_ci_workflow.py (indexed in plugins/karvey/tests/regression/test_incidents.py) | hotfix/3.13.5 |
+| BUG-172 | karvey | medium | The workflow that closes external PRs stopped starting (floating node20 action) | field report (CI of PR #35) | EN FIX | plugins/karvey/tests/unit/test_ci_workflow.py (indexed in plugins/karvey/tests/regression/test_incidents.py) | fix/ci-close-external-prs |
 
 ## Summary by state
 
@@ -100,8 +101,8 @@ Last updated: 2026-10-05 (prod-gate-scope, hotfix 3.12.1: BUG-138..144 RESUELTO 
 |-------|-------|------|
 | DETECTADO | 0 | — |
 | DIAGNOSTICADO | 0 | — |
-| EN FIX | 0 | — |
+| EN FIX | 1 | BUG-172 |
 | RESUELTO | 85 | BUG-01 .. BUG-51, BUG-138 .. BUG-171 |
 | REABIERTO | 0 | — |
 
-Next number: **BUG-172** (BUG-52 .. BUG-137 are held by other branches; check every branch before adding one).
+Next number: **BUG-173** (BUG-52 .. BUG-137 are held by other branches; check every branch before adding one).
