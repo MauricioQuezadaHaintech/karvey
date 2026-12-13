@@ -102,7 +102,8 @@ class SchemaMigrate(FixtureCase):
         self.assertNotIn("docs/spec/changes/fixture-63/spec.json",
                          [e.path for e in p.results["schema-migrate"].edits])
         prop = p.results["schema-migrate-proposed"]
-        self.assertEqual([e.path for e in prop.edits], ["docs/spec/changes/fixture-63/spec.json"])
+        # wave2: the legacy fixture-60 gets its proposed lane too (lanes.md: no lane = proposed 'standard')
+        self.assertEqual(sorted(e.path for e in prop.edits), [SPEC60, "docs/spec/changes/fixture-63/spec.json"])
         self.apply(["schema-migrate"])
         self.assertEqual(json.loads(self.read("docs/spec/changes/fixture-63/spec.json"))["phase"], "implementing")
         self.apply(["schema-migrate-proposed"])
@@ -110,8 +111,15 @@ class SchemaMigrate(FixtureCase):
         self.assertEqual(self.row("schema-migrate-proposed")[0]["status"], "nothing")
 
     def test_proposed_applies_only_for_what_the_proposed_tier_adds(self):
-        row, _ = self.row("schema-migrate-proposed")
-        self.assertEqual(row["status"], "nothing", "the fixture has nothing of the proposed tier")
+        row, res = self.row("schema-migrate-proposed")
+        # the only proposed-tier content of the legacy fixture is fixture-60's missing lane (wave2)
+        self.assertEqual(row["status"], "applies")
+        self.assertEqual([e.path for e in res.edits], [SPEC60])
+        new = json.loads(res.edits[0].text)
+        self.assertEqual(new.get("lane"), "standard")
+        exact = json.loads(self.row("schema-migrate")[1].edits[0].text) if self.row("schema-migrate")[1].edits else {}
+        self.assertEqual({k: v for k, v in new.items() if k != "lane"},
+                         {k: v for k, v in (exact or new).items() if k != "lane"})
 
     def test_the_state_tool_migration_is_imported_not_duplicated(self):
         src = inspect.getsource(upgrade_steps)
@@ -252,7 +260,7 @@ class TeamSettings(FixtureCase):
         self.assertIn("enforcement.plan_marker_ttl_min = 120", row["summary"])
         self.assertNotIn("git_flow_hook", row["summary"], "an explicit value is never listed")
         data = json.loads(self.read(PJ))
-        data["enforcement"] = {"prod_gate_hook": False, "plan_marker_ttl_min": 30}
+        data["enforcement"] = {"prod_gate_hook": False, "plan_marker_ttl_min": 30, "trailer_guard": "warn"}
         self.write(PJ, data)
         row, _ = self.row("enforcement-defaults")
         self.assertEqual(row["status"], "nothing", "explicit non-default values are kept")
@@ -470,7 +478,6 @@ class RegressionProjectUpgradeQA(FixtureCase):
                                   inputs={"team-settings": vals})
 
     def test_f17_a_refusal_leaves_the_branch_as_it_was(self):
-        self.assertEqual(self.row("schema-migrate-proposed")[0]["status"], "nothing")
         with self.assertRaises(upgrade.Refused):
             upgrade.apply(self.root, ["legacy-shims", "schema-migrate-proposed"], preview="x", installed=INSTALLED,
                           home=self.home)

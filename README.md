@@ -36,7 +36,7 @@ Optional team layer (opt-in, **not** the default — Karvey is complete with one
 
 ## Skills catalog (33)
 
-Invoked as `/karvey:<skill>`. **1 orchestrator + 13 phase skills + 19 support skills.** Each skill's full contract lives in `plugins/karvey/skills/<skill>/SKILL.md`; the shared rules in `plugins/karvey/skills/karvey/rules/`.
+Invoked as `/karvey:<skill>`. **1 orchestrator + 13 phase skills + 20 support skills.** Each skill's full contract lives in `plugins/karvey/skills/<skill>/SKILL.md`; the shared rules in `plugins/karvey/skills/karvey/rules/`.
 
 ### Orchestrator
 

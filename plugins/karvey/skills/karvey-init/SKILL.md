@@ -98,7 +98,7 @@ the installed version declares (the `x-karvey-default` keys under `enforcement` 
 `${CLAUDE_PLUGIN_ROOT}/schemas/project.schema.json`), so a new project starts current and the upgrade offer has
 nothing to propose:
 ```json
-"enforcement": { "git_flow_hook": false, "plan_gate_hook": false, "prod_gate_hook": true, "plan_marker_ttl_min": 120 }
+"enforcement": { "git_flow_hook": false, "plan_gate_hook": false, "prod_gate_hook": true, "plan_marker_ttl_min": 120, "trailer_guard": "off" }
 ```
 
 ### Step 4 — Management for this change

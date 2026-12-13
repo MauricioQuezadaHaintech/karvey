@@ -252,7 +252,11 @@ class ProdManifest(Base):
             self.assertEqual((led["prod"]["by"], led["prod"]["ref"]), ("owner", "D-8"))
         self.assertEqual(env["result"]["consumed"], ["_project"])
         m, _ = ap.read_marker(self.root, "_project")
-        self.assertIsNotNone(m["consumed_at"])
+        # D-37: used once for production; D-47: the same message stays the plan approval (not consumed)
+        self.assertIsNotNone(m["prod_used_at"])
+        self.assertIsNone(m["consumed_at"])
+        heads = {ap.read_ledger(self.root, cid)[0]["prod"]["head_sha"] for cid in ("feat-a", "feat-c")}
+        self.assertEqual(len(heads), 1, "one approval bound to one head commit (D-35)")
         self.assertNotIn("prod", self.read().get("approvals", {}))  # D-03
 
     def test_marker_for_one_change_only_refused_and_nothing_written(self):

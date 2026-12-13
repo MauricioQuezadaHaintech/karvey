@@ -6791,18 +6791,9 @@
           },
           "ledger": {
             "feat-a": {
-              "v": 1,
-              "change": "feat-a",
-              "prod": {
+              "@approved": {
                 "by": "Owner Name",
-                "role": "human",
-                "date": "{{now}}",
-                "ref": "D-08",
-                "evidence": {
-                  "marker": "approvals/feat-a.json",
-                  "marker_created_at": "{{now-5m}}",
-                  "prompt_excerpt": "ok, merge a prod"
-                }
+                "ref": "D-08"
               }
             }
           }
@@ -6817,7 +6808,8 @@
               "baseRefName": "main",
               "headRefName": "feature/feat-a",
               "title": "Deploy",
-              "number": 12
+              "number": 12,
+              "headRefOid": "{{head}}"
             }
           }
         }
@@ -6877,18 +6869,9 @@
           },
           "ledger": {
             "feat-a": {
-              "v": 1,
-              "change": "feat-a",
-              "prod": {
+              "@approved": {
                 "by": "Owner Name",
-                "role": "human",
-                "date": "{{now}}",
-                "ref": "D-08",
-                "evidence": {
-                  "marker": "approvals/feat-a.json",
-                  "marker_created_at": "{{now-5m}}",
-                  "prompt_excerpt": "ok, merge a prod"
-                }
+                "ref": "D-08"
               }
             }
           }
@@ -6902,7 +6885,8 @@
               "baseRefName": "main",
               "headRefName": "feature/feat-a",
               "title": "Deploy",
-              "number": 12
+              "number": 12,
+              "headRefOid": "{{head}}"
             }
           }
         }
@@ -6960,18 +6944,9 @@
           },
           "ledger": {
             "feat-a": {
-              "v": 1,
-              "change": "feat-a",
-              "prod": {
+              "@approved": {
                 "by": "Owner Name",
-                "role": "human",
-                "date": "{{now}}",
-                "ref": "D-08",
-                "evidence": {
-                  "marker": "approvals/feat-a.json",
-                  "marker_created_at": "{{now-5m}}",
-                  "prompt_excerpt": "ok, merge a prod"
-                }
+                "ref": "D-08"
               }
             }
           }
@@ -6983,7 +6958,8 @@
               "baseRefName": "main",
               "headRefName": "feature/gone",
               "title": "Deploy",
-              "number": 12
+              "number": 12,
+              "headRefOid": "{{head}}"
             }
           }
         }
@@ -7046,18 +7022,9 @@
           },
           "ledger": {
             "feat-a": {
-              "v": 1,
-              "change": "feat-a",
-              "prod": {
+              "@approved": {
                 "by": "Owner Name",
-                "role": "human",
-                "date": "{{now}}",
-                "ref": "D-08",
-                "evidence": {
-                  "marker": "approvals/feat-a.json",
-                  "marker_created_at": "{{now-5m}}",
-                  "prompt_excerpt": "ok, merge a prod"
-                }
+                "ref": "D-08"
               }
             }
           }
@@ -7072,7 +7039,8 @@
               "baseRefName": "main",
               "headRefName": "feature/feat-a",
               "title": "Deploy",
-              "number": 12
+              "number": 12,
+              "headRefOid": "{{head}}"
             }
           }
         }
@@ -7139,33 +7107,15 @@
           },
           "ledger": {
             "feat-a": {
-              "v": 1,
-              "change": "feat-a",
-              "prod": {
+              "@approved": {
                 "by": "Owner Name",
-                "role": "human",
-                "date": "{{now}}",
-                "ref": "D-08",
-                "evidence": {
-                  "marker": "approvals/feat-a.json",
-                  "marker_created_at": "{{now-5m}}",
-                  "prompt_excerpt": "ok, merge a prod"
-                }
+                "ref": "D-08"
               }
             },
             "feat-c": {
-              "v": 1,
-              "change": "feat-c",
-              "prod": {
+              "@approved": {
                 "by": "Owner Name",
-                "role": "human",
-                "date": "{{now}}",
-                "ref": "D-08",
-                "evidence": {
-                  "marker": "approvals/feat-c.json",
-                  "marker_created_at": "{{now-5m}}",
-                  "prompt_excerpt": "ok, merge a prod"
-                }
+                "ref": "D-08"
               }
             }
           }
@@ -7180,7 +7130,8 @@
               "baseRefName": "main",
               "headRefName": "feature/feat-a",
               "title": "Deploy",
-              "number": 12
+              "number": 12,
+              "headRefOid": "{{head}}"
             }
           }
         }
@@ -7243,18 +7194,9 @@
           },
           "ledger": {
             "feat-a": {
-              "v": 1,
-              "change": "feat-a",
-              "prod": {
+              "@approved": {
                 "by": "Owner Name",
-                "role": "human",
-                "date": "{{now}}",
-                "ref": "D-08",
-                "evidence": {
-                  "marker": "approvals/feat-a.json",
-                  "marker_created_at": "{{now-5m}}",
-                  "prompt_excerpt": "ok, merge a prod"
-                }
+                "ref": "D-08"
               }
             }
           }
@@ -7266,7 +7208,8 @@
               "baseRefName": "main",
               "headRefName": "feature/gone",
               "title": "Deploy",
-              "number": 12
+              "number": 12,
+              "headRefOid": "{{head}}"
             }
           }
         }
@@ -7343,33 +7286,15 @@
           },
           "ledger": {
             "feat-a": {
-              "v": 1,
-              "change": "feat-a",
-              "prod": {
+              "@approved": {
                 "by": "Owner Name",
-                "role": "human",
-                "date": "{{now}}",
-                "ref": "D-08",
-                "evidence": {
-                  "marker": "approvals/feat-a.json",
-                  "marker_created_at": "{{now-5m}}",
-                  "prompt_excerpt": "ok, merge a prod"
-                }
+                "ref": "D-08"
               }
             },
             "feat-c": {
-              "v": 1,
-              "change": "feat-c",
-              "prod": {
+              "@approved": {
                 "by": "Owner Name",
-                "role": "human",
-                "date": "{{now}}",
-                "ref": "D-08",
-                "evidence": {
-                  "marker": "approvals/feat-c.json",
-                  "marker_created_at": "{{now-5m}}",
-                  "prompt_excerpt": "ok, merge a prod"
-                }
+                "ref": "D-08"
               }
             }
           }
@@ -7384,7 +7309,8 @@
               "baseRefName": "main",
               "headRefName": "feature/feat-a",
               "title": "Deploy",
-              "number": 12
+              "number": 12,
+              "headRefOid": "{{head}}"
             }
           }
         }
@@ -7459,18 +7385,9 @@
           },
           "ledger": {
             "feat-a": {
-              "v": 1,
-              "change": "feat-a",
-              "prod": {
+              "@approved": {
                 "by": "Owner Name",
-                "role": "human",
-                "date": "{{now}}",
-                "ref": "D-08",
-                "evidence": {
-                  "marker": "approvals/feat-a.json",
-                  "marker_created_at": "{{now-5m}}",
-                  "prompt_excerpt": "ok, merge a prod"
-                }
+                "ref": "D-08"
               }
             }
           }
@@ -7485,7 +7402,8 @@
               "baseRefName": "main",
               "headRefName": "feature/feat-a",
               "title": "Deploy",
-              "number": 12
+              "number": 12,
+              "headRefOid": "{{head}}"
             }
           }
         }

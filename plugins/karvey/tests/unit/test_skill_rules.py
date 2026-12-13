@@ -30,7 +30,7 @@ class VisibleVersionCheck(unittest.TestCase):
 
     def setUp(self):
         self.deploy = read(SKILLS / "karvey-deploy" / "SKILL.md")
-        self.canary = paragraph(self.deploy, "**2.6 — DEV canary")
+        self.canary = paragraph(self.deploy, "**2.6 — DEV post-deploy verification")  # wave2: L-53 names the step
         self.versioning = read(RULES / "versioning.md")
         self.vcheck = paragraph(self.versioning, "`karvey-deploy` must **recommend this")
 

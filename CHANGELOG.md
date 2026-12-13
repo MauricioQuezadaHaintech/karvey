@@ -155,7 +155,9 @@ until a later decision reads the readiness data. The Wave 1 deprecated shims are
 - wave3-optimization E1.F6.T2 — `karvey-contrast-check.py [--file PATH | --delta CHANGE] [--json]`: the WCAG 2.x ratio of every declared text/background token pair, light and dark, against the pair's level (AA/AAA × normal/large, `UI` 3:1; AA normal when undeclared), with the levels reached and every pair below target (reported in the `design.contrast` mode — exit 0 while advisory/warn); `--delta` applies the change's new values over the design system; every colour token must parse — an unparseable one is named and exits 1, never assumed. Reproduces the design-spec table (text-primary on background 12.96:1). Why: contrast is computed, not self-judged, and design cites it (REQ-W3-038). Responsible: Mauricio Quezada (mauricio.quezada@haintech.cl) · AI: Claude Opus 5.5.
 - wave3-optimization E1.F6.T3 — `karvey-design.py diff <change>`: compares the tokens (light and dark) and components of `changes/{id}/design-spec.md` with `docs/spec/design-system.md` and the declared `design-delta.md` — prints the delta (Added, Modified with the system's value as base, components, or `empty`) and reports every modification or addition the delta does not declare (`undeclared modification: --color-primary`) in the `design.undeclared` mode (warn: exit 0); a missing `design-delta.md` is a warning; without a design system every token is an addition that seeds it. Why: a change declares only its delta, and a silent redefinition of the palette is caught (REQ-W3-036). Responsible: Mauricio Quezada (mauricio.quezada@haintech.cl) · AI: Claude Opus 5.5.
 
-### Changed
+> 👤 Human owner: Mauricio Quezada Ibáñez <mauricio.quezada@haintech.cl>
+> 🤖 AI-assisted: Claude Opus 5.5
+> 🔗 Change: wave2-structural, wave3-optimization, mockup-conformance · Karvey phase: impl · Apache 2.0
 
 ## [3.13.0] - 2026-10-06
 
