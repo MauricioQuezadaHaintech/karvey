@@ -353,3 +353,13 @@ Red first: `test_bug164_one_approval` failed on ae25cfa (6 failures); the BUG-16
 
 Red first: `test_qa_before_prod.QaBeforeProd.test_an_approved_release_without_qa_is_not_released` failed with the e0731f4 state tool; `ProjectPlanIsTheProdApproval` (BUG-168) failed without its fix.
 
+## Karvey 14 Wave 0 — hotfix 3.13.5 (BUG-169, BUG-170) — 2026-12-13
+
+| Bug | Evidence | Result |
+|---|---|---|
+| BUG-169 | `test_tables_time_limit.TimeLimit` (limit on by default; `--no-time-limit` checks behaviour only; CLI flag; every nested re-run in the unit suite passes it) | ✅ |
+| BUG-170 | `test_release_proposal.Security.test_a_session_on_older_hooks_accepts_the_proposal`; the 3.13.2 `check_proposal` run against the new proposal shape (accepted), the null shape (refused) and a tampered one (refused) by the QA reviewer | ✅ |
+
+Red first: `TimeLimit` failed on the 128c9ce `run_tables.py`/`test_upgrade_steps.py` (3 failures, 1 error); the BUG-170 test failed with the 128c9ce `approval.py`.
+Full gate (f7d5444): unit 1158 OK (1 skipped), regression 10 OK, tables 624/624, test-hooks 67, page 22, lint 0 errors, validate 0 errors.
+

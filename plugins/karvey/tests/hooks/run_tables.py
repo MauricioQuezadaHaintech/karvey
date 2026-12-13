@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Guard-table runner (architecture §6.1, REQ-W1-030). Python 3 standard library only.
 
-    python3 plugins/karvey/tests/hooks/run_tables.py [--tag T]… [--only TABLE]… [--junit PATH] [-v]
+    python3 plugins/karvey/tests/hooks/run_tables.py [--tag T]… [--only TABLE]… [--junit PATH] [--no-time-limit] [-v]
 
 Every case of ``tables/*.json`` runs the real dispatcher (``hooks/karvey-hook.sh``) with a payload
 on stdin, inside a throw-away world built for that case:
@@ -45,7 +45,8 @@ the plugin version. ``given.plugin_copy: {path: text}`` runs the session hook fr
 with those files replaced (e.g. a broken step catalogue).
 
 Assertions: the decision (exit 0 allow, 2 block), the stdout/stderr substrings, ``marker_created``
-and a duration below 1 s per case unless tagged ``network`` or given ``max_s``. Cases tagged
+and a duration below 1 s per case unless tagged ``network`` or given ``max_s`` (``--no-time-limit`` skips only
+that speed check, for a functional re-run nested in another suite: BUG-169). Cases tagged
 ``nopy`` run a second time with ``PATH`` stripped of every python interpreter, which exercises the
 dispatcher's bash-only fail modes (§3.2).
 """

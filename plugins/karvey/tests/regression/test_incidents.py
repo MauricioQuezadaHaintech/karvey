@@ -435,6 +435,7 @@ INDEX = {
     "BUG-169": [  # field report: a nested functional re-run of the tables failed main on the 1 s speed limit
         ("unit", "test_tables_time_limit.py", "TimeLimit.test_no_time_limit_checks_behaviour_only"),
         ("unit", "test_tables_time_limit.py", "TimeLimit.test_the_nested_rerun_in_legacy_shims_uses_it"),
+        ("unit", "test_tables_time_limit.py", "TimeLimit.test_every_nested_rerun_in_the_unit_suite_uses_it"),
     ],
     "BUG-170": [  # field report: a session on older hooks approves a proposal written by the installed version
         ("unit", "test_release_proposal.py", "Security.test_a_session_on_older_hooks_accepts_the_proposal"),

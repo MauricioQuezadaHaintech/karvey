@@ -20,7 +20,7 @@ class SymlinkedTemp(unittest.TestCase):
             os.symlink(real, link)
             env = dict(os.environ, TMPDIR=link)
             r = subprocess.run([sys.executable, str(_path.TESTS_DIR / "hooks" / "run_tables.py"), "--only",
-                                "plan-gate", "--tag", "REQ-HF-031"], env=env, stdout=subprocess.PIPE,
+                                "plan-gate", "--tag", "REQ-HF-031", "--no-time-limit"], env=env, stdout=subprocess.PIPE,
                                stderr=subprocess.STDOUT, timeout=300)
             out = r.stdout.decode("utf-8", "replace")
             self.assertEqual(r.returncode, 0, out[-2000:])

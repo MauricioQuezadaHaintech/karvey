@@ -2569,11 +2569,12 @@ to prove the tables still pass after the legacy-shims upgrade step.
 
 ### Fix
 `run_tables.py --no-time-limit` keeps every behavioural check and skips the per-case time limit; `LegacyShims`
-re-runs the tables with it. The CI tables step is unchanged and still measures the limit.
+re-runs the tables with it, and so does the other nested re-run (`test_plangate_symlinked_tmp`, QA-1 of 3.13.5).
+The CI tables step is unchanged and still measures the limit.
 
 ### Regression test
 `plugins/karvey/tests/unit/test_tables_time_limit.py` (`TimeLimit`: the limit still applies by default, the flag
-turns it off, the CLI accepts it, the nested re-run uses it); red without the fix. Indexed in
+turns it off, the CLI accepts it, every nested re-run in the unit suite uses it); red without the fix. Indexed in
 `plugins/karvey/tests/regression/test_incidents.py`.
 
 ### State history

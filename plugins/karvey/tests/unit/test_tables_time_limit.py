@@ -43,6 +43,18 @@ class TimeLimit(unittest.TestCase):
         self.assertEqual(cp.returncode, 0)
         self.assertIn("--no-time-limit", cp.stdout.decode())
 
+    def test_every_nested_rerun_in_the_unit_suite_uses_it(self):
+        # QA-1 of 3.13.5: any unit test that re-runs the tables checks behaviour only
+        for path in sorted((_path.TESTS_DIR / "unit").glob("test_*.py")):
+            src = path.read_text(encoding="utf-8")
+            if path.name == "test_tables_time_limit.py":
+                continue
+            # an invocation is the runner's path as the 2nd item of a subprocess argument list: `"run_tables.py"),`
+            for i in [k for k in range(len(src)) if src.startswith('"run_tables.py"),', k)]:
+                call = src[i:src.find("]", i)]
+                with self.subTest(file=path.name):
+                    self.assertIn('"--no-time-limit"', call)
+
     def test_the_nested_rerun_in_legacy_shims_uses_it(self):
         src = UPGRADE_TEST.read_text(encoding="utf-8")
         start = src.index("def test_the_guard_tables_still_pass")

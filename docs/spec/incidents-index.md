@@ -91,7 +91,7 @@ Last updated: 2026-10-05 (prod-gate-scope, hotfix 3.12.1: BUG-138..144 RESUELTO 
 | BUG-167 | karvey | high | A release reached production without a QA review | approval-by-name / F-16 | RESUELTO | plugins/karvey/tests/unit/test_qa_before_prod.py, table pg7-01 (indexed in plugins/karvey/tests/regression/test_incidents.py) | approval-by-name (hotfix 3.13.4) |
 | BUG-168 | karvey | high | A plan approved for the whole project did not count as the production approval | approval-by-name / F-17 | RESUELTO | plugins/karvey/tests/unit/test_qa_before_prod.py (indexed in plugins/karvey/tests/regression/test_incidents.py) | approval-by-name (hotfix 3.13.4) |
 | BUG-169 | karvey | high | A functional re-run of the guard tables failed main on the 1 s speed limit | field report (CI of main, TSK-13744) | RESUELTO | plugins/karvey/tests/unit/test_tables_time_limit.py (indexed in plugins/karvey/tests/regression/test_incidents.py) | hotfix/3.13.5 |
-| BUG-170 | karvey | high | A session opened before a plugin update could not approve a release proposal (forged or corrupt) | field report | RESUELTO | plugins/karvey/tests/unit/test_release_proposal.py (indexed in plugins/karvey/tests/regression/test_incidents.py) | fix/bug170-proposal-older-hooks |
+| BUG-170 | karvey | high | A session opened before a plugin update could not approve a release proposal (forged or corrupt) | field report | RESUELTO | plugins/karvey/tests/unit/test_release_proposal.py (indexed in plugins/karvey/tests/regression/test_incidents.py) | hotfix/3.13.5 (from PR #34) |
 
 ## Summary by state
 
