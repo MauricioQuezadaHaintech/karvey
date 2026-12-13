@@ -2506,3 +2506,109 @@ release it.
 |------|-------|------------------------|------|
 | 2026-10-29 | RESUELTO | Mauricio Quezada Ibáñez + Claude Opus 5.5 | hotfix 3.13.4 |
 
+## BUG-170 — A session opened before a plugin update could not approve a release proposal
+- **Priority:** high
+- **Detected:** 2026-11-11 · **Component:** plugins/karvey/scripts/karvey_lib/approval.py (`write_proposal`)
+- **Change / origin:** field report — production approval of a hotfix
+- **Tracker:** —
+- **Current state:** RESUELTO
+
+### Reproduction
+Open a session on 3.13.2, update the plugin to 3.13.3 without restarting the session, run
+`karvey-state.py propose-release`, show the block and answer «apruebo» → `release proposal … NOT approved: forged or
+corrupt proposal — nothing recorded for production`. The human approves again and again with the same result.
+
+### Actual vs expected
+- Actual: since BUG-163 the state tool re-runs itself from the installed version (3.13.3), which writes the proposal
+  with `expires_at: null` (D-54); the session's hooks are still the ones it loaded (3.13.2), whose `check_proposal`
+  requires a parseable `expires_at` and refuses the proposal as forged.
+- Expected: a proposal written by the installed version is accepted by the hooks of an open session on an earlier
+  version, and the human approves once.
+
+### Root cause
+Writer and reader of the proposal ran different versions inside one session (BUG-163 re-exec for scripts, none for
+hooks), and the 3.13.3 format dropped a field the earlier reader treats as mandatory.
+
+### Fix
+`write_proposal` keeps a far `expires_at` (`PROPOSAL_COMPAT_EXPIRY_DAYS`, 100 years) that earlier hooks accept; no
+check reads it since D-54 and `propose-release` still reports `expires_at: null`. Verified against the 3.13.2
+`check_proposal`: refused before, accepted after.
+
+### Regression test
+`plugins/karvey/tests/unit/test_release_proposal.py` (`Security.test_a_session_on_older_hooks_accepts_the_proposal`);
+red without the fix. Indexed in `plugins/karvey/tests/regression/test_incidents.py`.
+
+### State history
+| Date | State | By (human + AI model) | Note |
+|------|-------|------------------------|------|
+| 2026-11-11 | RESUELTO | Mauricio Quezada Ibáñez + Claude Opus 5.5 | field report; branch `fix/bug170-proposal-older-hooks` (PR #34) |
+| 2026-12-13 | RESUELTO | Mauricio Quezada Ibáñez + Claude Opus 5.5 | carried into hotfix 3.13.5 (Karvey 14, Wave 0) |
+
+## BUG-169 — A functional re-run of the guard tables failed main on the 1 s speed limit
+- **Priority:** high
+- **Detected:** 2026-11-20 (CI run 44805672235, merge of PR #33) · **Component:** plugins/karvey/tests/hooks/run_tables.py, plugins/karvey/tests/unit/test_upgrade_steps.py (`LegacyShims`)
+- **Change / origin:** field report — CI of `main` red on 128c9ce; Karvey 14, Wave 0 (tracker TSK-13744)
+- **Tracker:** TSK-13744
+- **Current state:** RESUELTO
+
+### Reproduction
+CI of `main` on 128c9ce, jobs `tests (macos-latest, 3.9)` and `tests (ubuntu-latest, 3.9)`:
+`FAIL: test_the_guard_tables_still_pass (test_upgrade_steps.LegacyShims)` → `FAIL plan-gate/pg-31-destructive: took
+1.03 s (limit 1.00 s)`. The same case takes 0.10 s locally.
+
+### Actual vs expected
+- Actual: the 1 s per-case limit, a speed check, also ran inside a functional test that re-runs the plan-gate and
+  git-flow tables nested in the unit suite (1153 tests) on a shared runner, without any time factor; one slow process
+  start failed `main`.
+- Expected: the nested re-run checks behaviour only; the speed limit stays where it belongs, in the dedicated tables
+  step of the CI (which passed in the same run).
+
+### Root cause
+`run_tables.py` had no way to turn its speed check off, so every caller measured speed, including one that only needed
+to prove the tables still pass after the legacy-shims upgrade step.
+
+### Fix
+`run_tables.py --no-time-limit` keeps every behavioural check and skips the per-case time limit; `LegacyShims`
+re-runs the tables with it, and so does the other nested re-run (`test_plangate_symlinked_tmp`, QA-1 of 3.13.5).
+The CI tables step is unchanged and still measures the limit.
+
+### Regression test
+`plugins/karvey/tests/unit/test_tables_time_limit.py` (`TimeLimit`: the limit still applies by default, the flag
+turns it off, the CLI accepts it, every nested re-run in the unit suite uses it); red without the fix. Indexed in
+`plugins/karvey/tests/regression/test_incidents.py`.
+
+### State history
+| Date | State | By (human + AI model) | Note |
+|------|-------|------------------------|------|
+| 2026-12-13 | RESUELTO | Mauricio Quezada Ibáñez + Claude Opus 5.5 | hotfix 3.13.5 (Karvey 14, Wave 0) |
+
+## BUG-171 — The CI tests job could not install python 3.9 on ubuntu-latest
+- **Priority:** high
+- **Detected:** 2026-12-13 (PR #35, run 49115112978) · **Component:** .github/workflows/lint.yml (`tests` matrix)
+- **Change / origin:** field report — CI of PR #35; Karvey 14, Wave 0
+- **Tracker:** TSK-13744 (same Wave 0 CI work)
+- **Current state:** RESUELTO
+
+### Reproduction
+Any run of `Plugin lint and tests` after `ubuntu-latest` moved to Ubuntu 26.04: job `tests (ubuntu-latest, 3.9)` fails
+at `actions/setup-python` with `The version '3.9' with architecture 'x64' was not found for Ubuntu 26.04`.
+
+### Actual vs expected
+- Actual: the job failed before running any test; with required checks on `main` (Wave 0) no PR could merge.
+- Expected: the plugin promises python >= 3.9 (README), so the matrix keeps a Linux job on 3.9 that can start.
+
+### Root cause
+The matrix used the floating image `ubuntu-latest`; its move to 26.04 dropped python 3.9 from setup-python's builds.
+
+### Fix
+The `tests` matrix pins `ubuntu-24.04` (macOS stays `macos-latest`, which still provides 3.9).
+
+### Regression test
+`plugins/karvey/tests/unit/test_ci_workflow.py` (`MinimumPython`: 3.9 stays in the matrix; Linux runs on a pinned image
+that has it); red without the fix. Indexed in `plugins/karvey/tests/regression/test_incidents.py`.
+
+### State history
+| Date | State | By (human + AI model) | Note |
+|------|-------|------------------------|------|
+| 2026-12-13 | RESUELTO | Mauricio Quezada Ibáñez + Claude Opus 5.5 | hotfix 3.13.5 (Karvey 14, Wave 0) |
+

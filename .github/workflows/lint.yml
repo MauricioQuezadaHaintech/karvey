@@ -32,7 +32,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest]
+        # the plugin supports python >= 3.9; setup-python has no 3.9 for ubuntu-latest (26.04): pin an image that does (BUG-171)
+        os: [ubuntu-24.04, macos-latest]
         python: ['3.9', '3.12']
     runs-on: ${{ matrix.os }}
     steps:
