@@ -95,6 +95,7 @@ These are not phases; they do not advance `spec.json:phase` forward. See `rules/
 /karvey-standards          → Uplift engineering standards (golden paths) from the real system → standards repo
 /karvey-team               → OPTIONAL team layer: roles, census, relay, cost (one agent is the default)
 /karvey-decisions          → Decision log (D-NN / C-NN) + cross-check before declaring a block
+/karvey-upgrade            → Project upgrade after a plugin update: plan, dry-run, picked steps on a branch, one PR
 ```
 
 Support view: `/karvey-context [--capability X] [--change Y]` → dashboard + deployment queue + live branches (read-only; one of the 19 support skills).
@@ -179,7 +180,7 @@ Unit + E2E in the target's **real runtime**, performance benchmark, regression t
 **Rules:** `changelog-policy.md`, `versioning.md`, `iteration-loop.md`, `phase-close.md`, `management-adapters.md`, `notifications.md`
 
 ### PHASE 11: /karvey-deploy
-Orderly per-repo flow: pull → feature → living spec merged on the branch → PR to dev, merged by the host (DEV pipeline) → post-deploy verification → pull → release manifest + release gate → PR dev→master listing every change → verify the PR's gates (CI + branch policies) → PROD with human OK → post-deploy verification → **branch hygiene** (delete absorbed branches, report the rest). Detects the git host (`gh` / `az repos` / `glab`). Semver bump + CHANGELOG per component/repo. Version visible in the front end (recommended): **dev version in DEV** (`x.y.z-dev.N+sha`), **release version in PROD**, checked by the post-deploy verification. Never deploy manually. Notifies the team's channel (event `deploy`).
+Orderly per-repo flow: pull → feature → living spec merged on the branch → PR to dev, merged by the host (DEV pipeline) → post-deploy verification → pull → release manifest + release gate → PR dev→master listing every change → verify the PR's gates (CI + branch policies) → PROD with human OK → post-deploy verification → **branch hygiene** (delete absorbed branches, report the rest). Detects the git host (`gh` / `az repos` / `glab`). Semver bump + CHANGELOG per component/repo. Version visible in the front end (recommended): **dev version in DEV** (`x.y.z-dev.N+sha`), **release version in PROD**, checked by the post-deploy verification against the deployed commit's version file (any unmistakable DEV mark passes). Never deploy manually. Notifies the team's channel (event `deploy`).
 **Rules:** `deploy-workflow.md`, `versioning.md`, `changelog-policy.md`, `project-config.md`, `management-adapters.md`, `notifications.md`
 
 ### PHASE 12: /karvey-archive

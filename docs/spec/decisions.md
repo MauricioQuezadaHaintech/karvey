@@ -261,6 +261,36 @@ corrected, not annotated at the end.
 - **Who / when:** Mauricio Quezada Ibáñez, 2026-09-25. **Answer, verbatim:** «HainTech completo, solo Claude Code (Recomendado)»
 - **What:** one portfolio over every Karvey repo of the organisation; R-30 stays a portability guide without official support for other runtimes.
 
+## D-33 — Keep the `subagent-prompt` guard added for BUG-25 (wave1, outside the approved architecture)
+
+- **Who / when:** Mauricio Quezada Ibáñez, 2026-09-25. **Answer, verbatim:** «Mantenerlo (Recomendado)» — to: keep the new `subagent-prompt` guard (blocks, in a Karvey project, an Agent/Task call whose prompt lets the subagent write `project.json` without the ban line; allows the call when python is missing)?
+- **What:** the guard ships in 3.12.0; `architecture.md` gets revision 2 describing it, and QA reviews it.
+
+## D-34 — Prod-gate verifies the approval hook's audit record (F-76)
+
+- **Who / when:** Mauricio Quezada Ibáñez, 2026-09-26. **Answer, verbatim:** «Registro de auditoría del hook (Recomendado)»
+- **What:** the prod-gate accepts a prod approval only when its marker has the matching audit-log line written by the `UserPromptSubmit` approval hook (prompt hash, session, time). The D-NN is still written at archive (BL-47).
+
+## D-35 — Prod approval bound to the approved head SHA, valid 24 h (F-77)
+
+- **Who / when:** Mauricio Quezada Ibáñez, 2026-09-26. **Answer, verbatim:** «SHA aprobado + vence en 24 h (Recomendado)»
+- **What:** the release ledger stores the head SHA shown when the owner approved; at merge time the prod-gate refuses when the released SHA differs or 24 h have passed. A new commit needs a new OK.
+
+## D-36 — A reopen invalidates the prod approval (F-79)
+
+- **Who / when:** Mauricio Quezada Ibáñez, 2026-09-26. **Answer, verbatim:** «Sí, reopen lo invalida (Recomendado)»
+- **What:** `reopen` marks the ledger's prod approval as superseded; the owner gives it again after the rework.
+
+## D-37 — Release manifest: one prod OK for the whole manifest, bound and consumed once (F-61, Wave 2)
+
+- **Who / when:** Mauricio Quezada Ibáñez, 2026-09-26. **Answer, verbatim:** «Manifiesto con OK único, atado (Recomendado)»
+- **What:** only on the release-manifest path, one production approval covers every change the manifest (and the PR body) lists; it is consumed once and bound to the reviewed head SHA with a 24 h expiry (D-35). Every other production path stays one approval per change (BUG-41).
+
+## D-38 — New change `living-docs`: instruction capture, living component sheets, README kept current
+
+- **Who / when:** Mauricio Quezada Ibáñez, 2026-09-26. **Request, verbatim:** «tengo un problema con la documentación que debemos resolver con karvey: he estado desarrollando y los agentes avanzan en lo suyo pero dejan de anotar indicaciones como requerimientos, modificaciones a los reqs, nuevos detalles, etc. tambien falta la documentación de la base de datos, los componentes de backend y frontend así como la infra, es decir, arma documentos pero faltan fichas teécnicas de componentes, entiendo que en el código quedan pero he visto varias falls por no tener documeentada la estructura de datos en un no-sql por ejemplo. como lo podemos resolver?» and «ademas de actualizar el readme de cada repo, eso es vital».
+- **What:** a new change `living-docs` (its own worktree, in parallel; implementation after `wave3-optimization`'s implementation to avoid conflicting edits) with three parts: (1) the owner's instructions during an active change are captured verbatim by a prompt hook and must each be classified (requirement revision, finding, or no spec impact with reason) before a phase closes; (2) living technical sheets per component (data store incl. NoSQL document schemas checked against real dev documents read-only, backend, frontend, infra) mapped to code paths, updated in the same commit as the code, merged at archive; (3) each repo's README kept current, checked when setup, commands, env vars or components change. Reaches existing projects through `project-upgrade` steps.
+
 ## D-40 — New change `mockup-conformance`: what is built matches the approved mockup, one to one
 
 - **Who / when:** Mauricio Quezada Ibáñez, 2026-09-27. Request relayed by a peer agent (the owner found the gap in three applications built with Karvey, paid in rework); routing answer, verbatim: «Change propio en paralelo (Recomendado)».
@@ -270,3 +300,28 @@ corrected, not annotated at the end.
 
 - **Who / when:** Mauricio Quezada Ibáñez, 2026-09-28. **Request, verbatim:** «tengo otro cambio: en el ejercicio me pasa que cuando hay mockups involucrados uno los apreuba y el agente desarrolla ignorándolos, solo se basa en las especificaciones y construye sin mirar los mockups y al finalizar tenemos 2 productos, los del mokcup y los que construyó, lo que implica retrabajo. entonces la indicación es: si hay front con mockup y está aprobado entonces se desarrolla basado en los mockup y considerando las especificaciones documentadas. lo que no hay que hacer es que habiendo mockup aprobado se construya sin considerarlo, el objetivo es que si apruebo un mockup espero ver el desarrollo igual o mejor, pero no diferente.»
 - **What:** refines D-40. When a change with a UI has an approved mockup, the build is based on the mockup **and** the documented specs: the mockup is the primary source of structure, layout, content and style; the requirements are the source of behaviour. The expected result is "equal or better, never different": "better" is admitted only as a declared deviation that the owner approves with side-by-side evidence and the reason it is better; any undeclared difference blocks. A conflict between a requirement and the mockup is resolved by asking the owner, never silently.
+
+## D-43 — Hotfix 3.12.1 of the prod-gate before the rest of the release chain
+
+- **Who / when:** Mauricio Quezada Ibáñez, 2026-09-29. **Answers, verbatim:** «Sí, 3.12.1 primero (Recomendado)» and, on REST calls and commands outside a repo, «Sí, el gate los cubre (Recomendado)».
+- **What:** (1) a prod approval is bound to the change its phrase names, and refused when that change does not exist where the hook runs (never the "active" change); (2) an approval recorded in the repo that owns a change covers the `[Deploy] <id>` PRs of the repos the change declares in `spec.json:repos`; (3) the BLOCK message says how to resolve each case; (4) the prod-gate recognises REST calls that complete a PR or approve a production pipeline, and commands run outside a repo that target a Karvey repo, and requires the same SHA-bound approval; what it cannot resolve it blocks with the reason.
+
+## D-44 — `mockup-conformance` is implemented before `living-docs`
+
+- **Who / when:** Mauricio Quezada Ibáñez, 2026-09-29. **Answer, verbatim:** «Sí, mockup primero (Recomendado)»
+- **What:** the implementation order becomes mockup-conformance, then living-docs (supersedes that part of D-40).
+
+## D-45 — Hotfix 3.12.1 scope widened; REST to non-Karvey repos warns; prod OK only as typed text
+
+- **Who / when:** Mauricio Quezada Ibáñez, 2026-10-05. **Answers, verbatim:** «Sí, con REST no-Karvey con aviso (Recomendado)» and, on how the agent asks for the production OK, «Texto libre con frase sugerida (Recomendado)».
+- **What:** (1) the hotfix requirements are approved as widened with the defects found in use: the session hook resolves the agent profile by the starting directory / folder tree (another agent's profile, including a sensitive handoff, was injected), the prod-gate decides by the session's cwd instead of the PR's repo (`--repo` / PR URL) and blocked a merge into the integration branch, an approval answered through a question tool never reaches the prompt hook while the deploy skill asks for it that way, a phrase with approval and production words but no change id prints nothing, and the approve error does not say which marker it found; (2) a production REST call that targets a repo that is not a Karvey repo passes with a warning line; (3) the agent asks for the production OK by showing the exact phrase (change id + PR + version) for the owner to type; a question tool is never used for the production OK.
+
+## D-46 — QA of the 3.12.1 hotfix approved with requirements revision 2
+
+- **Who / when:** Mauricio Quezada Ibáñez, 2026-10-05. **Answer, verbatim:** «Sí, apruebo con los 3 (Recomendado)»
+- **What:** QA of `prod-gate-scope` approved, confirming: (1) requirements revision 2 (REQ-HF-014, REQ-HF-026 stricter: a local Karvey clone wins over look-alikes; near a Karvey project the host's answer about the PR's repo decides and a failed lookup blocks; a Karvey repo with no local clone passes only into its integration branch); (2) a production phrase that names no change but carries an unknown hyphenated word records nothing, and the hook says what to type; (3) the gate can be switched off only from the session's own project, its worktrees and the paths its `project.json` lists.
+
+## D-47 — Approval model: investigation is free; an approved plan runs to the end without asking
+
+- **Who / when:** Mauricio Quezada Ibáñez, 2026-10-05. **Request, verbatim:** «lo que queremos evitar es que se hagan cambios que no estén planificados, esto implica que si hay plan se ejecute pero eso para cosas de proyecto, no para tonterias del dia a dia o para un checkpoint sve o esas cosas.... a veces me pide autorización para buscar algo en el repositorio, está mal [...] toda actividad indagatoria está permitida, toda actividad dentro del plan aprobado está autorizada, no importa qué tan profunda sea. [...] el humano debe estar para deciciones importantes» and «ojo que indagar a veces ejecuta querys en base de datos o bash con python, tiene que crear scripts ---> libre total. Qué no puede hacer sin un plan: borra archivos importantes, borrar datos de base de datos, cambiar, eliminar, software, hacer pr a master, etc. todo eso con un plan, pero el plan se aprueba y se ejecuta sin preguntar a menos que el humano pida detenerlo... lo que no puede pasar es que te apruebe un plan y se ponga a pregutnar por cada cosa que tiene que hacer dentro del plan.»
+- **What:** (1) investigation is never gated and never asks: reads, searches, read-only DB queries, bash/python, creating and running scratch scripts; (2) only consequential actions need an approved plan: deleting important files, deleting or modifying data in a database, installing/changing/removing software, PR/merge to production, deploy, infrastructure, history rewrites; (3) an approved plan authorises everything it lists, at any depth, until the plan is finished or the human says stop — no time-based expiry, no re-asking inside the plan; (4) housekeeping (checkpoint, handoff, board, notes, scratch) never needs approval; (5) when the plan the human approves names the production step and the approval message names production, that message is also the production OK (D-10) — no second question; (6) agents do not re-explain pending work or re-ask a given approval. The owner's personal hook and global instructions are aligned by a diff the owner applies (D-01, D-11).

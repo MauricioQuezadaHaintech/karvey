@@ -36,7 +36,7 @@ If `$ARGUMENTS` includes the change-id, use it. If not, generate it from the des
 
 ### Step 3 — Project config (project.json)
 
-**If `docs/spec/project.json` exists** (in the working copy or on `origin/{integration}`: `git show "origin/$I:docs/spec/project.json"` with `I` from Step 3.3): reuse it. Step 3 does **not** re-ask any of its fields; Step 3.2 may still ask the team settings when their blocks are missing.
+**If `docs/spec/project.json` exists** (in the working copy, or on `origin/{integration}` or `origin/{production}`: `git show "origin/$I:docs/spec/project.json"` with `I` from Step 3.3, then the same on the production branch): reuse it. Step 3 does **not** re-ask any of its fields; Step 3.2 may still ask the team settings when their blocks are missing.
 
 **If it does not exist:** create it, pre-populated from the grill synthesis; ask for or infer the rest. Schema: `../karvey/rules/project-config.md`.
 
@@ -93,9 +93,12 @@ The plugin's hooks read `project.json:enforcement` (`../karvey/rules/enforcement
 - plan-gate: blocks edits without an approval recorded from the human's own message.
 ```
 
-Write the answer as flags (only what the user accepted is `true`):
+Write the answer as flags (only what the user accepted is `true`), together with every `enforcement` default
+the installed version declares (the `x-karvey-default` keys under `enforcement` in
+`${CLAUDE_PLUGIN_ROOT}/schemas/project.schema.json`), so a new project starts current and the upgrade offer has
+nothing to propose:
 ```json
-"enforcement": { "git_flow_hook": false, "plan_gate_hook": false, "prod_gate_hook": true }
+"enforcement": { "git_flow_hook": false, "plan_gate_hook": false, "prod_gate_hook": true, "plan_marker_ttl_min": 120 }
 ```
 
 ### Step 4 — Management for this change

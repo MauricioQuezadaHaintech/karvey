@@ -13,7 +13,24 @@ bad()  { FAIL=$((FAIL+1)); printf '  FAIL %s\n       got: %s\n' "$1" "$2"; }
 T=$(cd "$(mktemp -d)" && pwd -P); trap 'rm -rf "$T"' EXIT
 # Portable timeout: macOS has no timeout(1); perl's alarm is there on every runner (F-44).
 to() { local s="$1"; shift; if command -v timeout >/dev/null 2>&1; then timeout "$s" "$@"; else perl -e 'alarm shift; exec @ARGV' "$s" "$@"; fi; }
-ctx() { CLAUDE_PROJECT_DIR="$1" bash "$H/karvey-session-context.sh" 2>&1; }
+# An isolated HOME / state home: the startup upgrade offer reads ~/.claude — never the real ones. (Outside git it
+# is silent and records nothing, F-27; the state home stays isolated for the other hooks.)
+# The session runs in the directory it started in (BUG-140: a cwd in another repo than CLAUDE_PROJECT_DIR is an
+# ambiguous identity and loads no profile, so the hook must not inherit this script's cwd).
+mkdir -p "$T/home" "$T/xdg"
+ctx() { ( cd "$1" 2>/dev/null || cd "$T"; CLAUDE_PROJECT_DIR="$1" HOME="$T/home" XDG_STATE_HOME="$T/xdg" bash "$H/karvey-session-context.sh" 2>&1 ); }
+# Mark the installed version as resolved for the project at $1, so the once-per-version offer stays silent
+# (a project outside git has no record and no offer: nothing to mark).
+seen_resolved() { HOME="$T/home" XDG_STATE_HOME="$T/xdg" python3 - "$1" "$(dirname "$H")/scripts" <<'PY'
+import sys; sys.path.insert(0, sys.argv[2])
+import karvey_lib
+from karvey_lib import upgrade
+try:
+    upgrade.write_seen(sys.argv[1], karvey_lib.__version__, "accepted")
+except upgrade.SeenWriteError:
+    pass  # outside git: the hook offers nothing there (F-27)
+PY
+}
 
 echo "session-context: settings nudge (BUG-02)"
 mkdir -p "$T/plain"; out=$(ctx "$T/plain");                      [ -z "$out" ] && ok "no docs/spec → silent" || bad "no docs/spec → silent" "$out"
@@ -26,7 +43,7 @@ out=$(ctx "$T/k2");                                               [[ "$out" == *
 echo '{"management":{},"notifications":{"channel":"none"}}' > "$T/k2/docs/spec/project.json"
 out=$(ctx "$T/k2");                                               [[ "$out" == *"management"* ]] && ok "empty block counts as missing" || bad "empty block" "$out"
 printf '\xef\xbb\xbf{"management":{"tool":"markdown"},"notifications":{"channel":"none"}}' > "$T/k2/docs/spec/project.json"
-out=$(ctx "$T/k2");                                               [ -z "$out" ] && ok "BOM + complete settings → silent" || bad "BOM complete" "$out"
+seen_resolved "$T/k2"; out=$(ctx "$T/k2");                                               [ -z "$out" ] && ok "BOM + complete settings → silent" || bad "BOM complete" "$out"
 echo '[1]' > "$T/k2/docs/spec/project.json"; out=$(ctx "$T/k2"); [[ "$out" == *"not an object"* ]] && ok "non-object JSON → notice" || bad "non-object" "$out"
 [[ "$(ctx "$T/k1")" == *"creates no change"* ]] && ok "notice says settings-only (BUG-01 guard)" || bad "notice wording" "$(ctx "$T/k1")"
 ( cd "$T" && out=$(CLAUDE_PROJECT_DIR=plain to 5 bash "$H/karvey-session-context.sh"; echo "rc=$?"); [[ "$out" == *"rc=0"* ]] && echo ok ) >/dev/null && ok "relative CLAUDE_PROJECT_DIR does not hang" || bad "relative dir" "timeout"
@@ -88,7 +105,7 @@ done
 out=$(disp "$NOPY" "" "" nosuch);             [[ "$out" == *"unknown hook event"*"rc=0" ]] && ok "no python: unknown event is not blocking" || bad "nopy unknown" "$out"
 
 echo "session-context: team.json inside the repo (BUG-19)"
-R="$T/myrepo"; mkdir -p "$R/docs/spec/agents/ceo" "$R/docs/spec/board"
+R="$T/myrepo"; mkdir -p "$R/docs/spec/agents/ceo" "$R/docs/spec/board"; git -C "$R" init -q -b main  # BUG-140: a profile needs the repo
 echo '{"ops_repo":"myrepo","roles":{"myrepo":"ceo"},"display_names":{"ceo":"agente-x"}}' > "$R/docs/spec/team.json"
 echo "MANIFEST-X" > "$R/docs/spec/agents/ceo/manifest.md"; echo "COMPACT-X" > "$R/docs/spec/agents/ceo/manifest-compact.md"
 echo "HANDOFF-X" > "$R/docs/spec/agents/ceo/handoff.md"; echo "BOARD-X" > "$R/docs/spec/board/ceo.md"
@@ -98,7 +115,7 @@ out=$(ctx "$R")
 [[ "$out" == *"agente-x"* ]] && ok "role from the root's own name when the session starts at the root" || bad "role at root" "$out"
 rm "$R/docs/spec/agents/ceo/handoff.md"; out=$(ctx "$R")
 [[ "$out" == *"no handoff at"* ]] && ok "missing handoff is said, not silent" || bad "missing handoff" "$out"
-S="$T/team"; mkdir -p "$S/docs/spec" "$S/ops/agents/dev" "$S/app"
+S="$T/team"; mkdir -p "$S/docs/spec" "$S/ops/agents/dev" "$S/app"; git -C "$S/app" init -q -b main
 echo '{"ops_repo":"ops","roles":{"app":"dev"}}' > "$S/docs/spec/team.json"; echo "SIB-HANDOFF" > "$S/ops/agents/dev/handoff.md"
 out=$(ctx "$S/app")
 [[ "$out" == *"Profile: $S/ops/agents/dev"* && "$out" == *"SIB-HANDOFF"* ]] && ok "sibling ops repo layout still works" || bad "sibling layout" "$out"
@@ -117,7 +134,7 @@ for pth in repoA . ""; do
   [[ "$out" != *"NOT FOUND"* && "$out" == *"matches"* ]] && ok "state path '$pth' resolves to the root itself" || bad "state path '$pth'" "$(echo "$out" | grep -A2 'Live state')"
 done
 W="$T/wt"; git -C "$R2" worktree add -q "$W" -b wtb >/dev/null 2>&1
-mkdir -p "$T/wteam/docs/spec/agent"; WC=$(git -C "$W" log -1 --pretty=%h)
+mkdir -p "$T/wteam/docs/spec/agent"; git -C "$T/wteam" init -q -b main; WC=$(git -C "$W" log -1 --pretty=%h)
 printf '{"repos":[{"path":"%s","branch":"wtb","commit":"%s","uncommitted":0}]}' "$W" "$WC" > "$T/wteam/docs/spec/agent/state.json"; echo H > "$T/wteam/docs/spec/agent/handoff.md"
 out=$(ctx "$T/wteam")
 [[ "$out" != *"NOT FOUND"* ]] && ok "a git worktree (.git file) is found" || bad "worktree" "$(echo "$out" | grep -A2 'Live state')"

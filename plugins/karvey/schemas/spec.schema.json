@@ -449,6 +449,16 @@
         4
       ]
     },
+    "repos": {
+      "description": "REQ-HF-005: the repos this change releases (repo names); the owning repo binds each one's release commit into the change's production approval",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "pattern": "\\S"
+      }
+    },
     "layers": {
       "type": "array",
       "items": {
@@ -623,6 +633,10 @@
         },
         "session": {
           "type": "string"
+        },
+        "prompt_sha256": {
+          "type": "string",
+          "pattern": "^([0-9a-f]{64})?$"
         }
       }
     },
@@ -630,7 +644,16 @@
       "type": "object",
       "properties": {
         "generated": {
-          "type": "boolean"
+          "oneOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "string",
+              "x-karvey-severity": "warning",
+              "x-karvey-note": "legacy date in generated: the state tool writes true (BUG-33)"
+            }
+          ]
         },
         "approved": {
           "type": [
@@ -699,6 +722,15 @@
         },
         "ref": {
           "type": "string"
+        },
+        "head_sha": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{40}([0-9a-f]{24})?$",
+          "x-karvey-note": "the head commit the human approved (D-35)"
+        },
+        "expires_at": {
+          "type": "string",
+          "x-karvey-note": "the OK + 24 h (D-35)"
         },
         "evidence": {
           "$ref": "#/$defs/evidence"

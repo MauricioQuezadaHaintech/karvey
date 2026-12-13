@@ -2,7 +2,7 @@
 
     python3 karvey_hooks.py <event> [--only <guard>[,<guard>…]] [--force-enabled]
 
-Events: ``prompt`` (UserPromptSubmit) · ``pre-bash`` / ``pre-edit`` (PreToolUse) ·
+Events: ``prompt`` (UserPromptSubmit) · ``pre-bash`` / ``pre-edit`` / ``pre-agent`` (PreToolUse) ·
 ``post-edit`` (PostToolUse) · ``session`` (SessionStart, E1.F6.T1).
 
 One process per event: the payload is parsed once (``hookio``), the command is segmented once
@@ -14,6 +14,7 @@ Guard registry (order, fail mode — §3.2):
 
     pre-bash   protect-paths (closed) → prod-gate (closed) → git-flow (closed) → plan-gate (closed)
     pre-edit   protect-paths (closed) → plan-gate (closed)
+    pre-agent  subagent-prompt (open; BUG-25)
     post-edit  spec-write (open) → pending-sync (open)
     prompt     approval (open)
 
@@ -32,6 +33,7 @@ reached before the harness would cancel the hook (a cancelled hook does not bloc
 import argparse
 import json
 import os
+import shlex
 import re
 import sys
 import threading
@@ -46,9 +48,9 @@ else:
     from . import HOOK_ALLOW, HOOK_BLOCK, atomicio, audit, defaults, guards, hookio, livestate, shellparse
     from . import project as pj
 
-EVENTS = ("prompt", "pre-bash", "pre-edit", "post-edit", "session")
-# hooks.json timeouts: prompt 5 s · pre-bash 15 s · pre-edit 5 s · post-edit 10 s · session 10 s
-BUDGET_S = {"prompt": 4.0, "pre-bash": 12.0, "pre-edit": 4.0, "post-edit": 8.0, "session": 8.0}
+EVENTS = ("prompt", "pre-bash", "pre-edit", "pre-agent", "post-edit", "session")
+# hooks.json timeouts: prompt 5 s · pre-bash 15 s · pre-edit 5 s · pre-agent 5 s · post-edit 10 s · session 10 s
+BUDGET_S = {"prompt": 4.0, "pre-bash": 12.0, "pre-edit": 4.0, "pre-agent": 4.0, "post-edit": 8.0, "session": 8.0}
 STDIN_MAX = 4 * 1024 * 1024
 SELFTEST_ENV = "KARVEY_HOOK_SELFTEST"
 SELFTEST_TOKEN = "KARVEY-SELFTEST-BLOCK"
@@ -201,6 +203,8 @@ REGISTRY = [
           enabled=guards.plan_gate_enabled),                            # E1.F5.T3
     Guard("trailer", ("pre-bash",), "open", False, wired=True, run=guards.trailer,
           enabled=guards.trailer_enabled),                              # wave2 E1.F5.T4
+    Guard("subagent-prompt", ("pre-agent",), "open", True, wired=True,
+          run=guards.subagent_prompt),                                  # BUG-25
     Guard("spec-write", ("post-edit",), "open", True, wired=True, run=spec_write),      # E1.F5.T7
     Guard("pending-sync", ("post-edit",), "open", True, wired=True, run=pending_sync),  # E1.F5.T7
     Guard("approval", ("prompt",), "open", True, wired=True, run=guards.approval_hook),  # E1.F5.T2
@@ -297,14 +301,15 @@ def dispatch(event, stdin_text, env=None, only=None, force_enabled=False, out=No
             d = g.run(ctx)
         except Exception as exc:
             if g.fail == "closed":
-                msg = "[karvey] BLOCK %s: cannot evaluate: %s: %s (fail closed)" % (g.name, type(exc).__name__, exc)
+                # BUG-147: the exception text can carry a value of the command (a token): only its type is kept
+                msg = "[karvey] BLOCK %s: cannot evaluate: %s (fail closed)" % (g.name, type(exc).__name__)
                 err.write(msg + "\n")
                 _audit_block(ctx, g.name, msg)
                 return HOOK_BLOCK
             if g.name == "spec-write":
                 err.write("[karvey] spec.json not validated: %s: %s\n" % (type(exc).__name__, exc))
             elif g.name != "pending-sync":  # pending-sync is silent (§3.2); archive recomputes from git
-                err.write("[karvey] %s not evaluated: %s\n" % (g.name, exc))
+                err.write("[karvey] %s not evaluated: %s\n" % (g.name, type(exc).__name__))  # BUG-147
             continue
         if d is None:
             continue
@@ -389,50 +394,6 @@ def bound_text(text, path, max_bytes):
         cut, len(cut.encode("utf-8")) / 1024.0, len(data) / 1024.0, path)
 
 
-def _legacy_kv(cfg):
-    kv = {}
-    for ln in (_read(cfg) or "").splitlines():
-        if "=" in ln and not ln.lstrip().startswith("#"):
-            k, _, v = ln.partition("=")
-            kv.setdefault(k.strip(), v.strip())
-    return kv
-
-
-def resolve_profile(root, cfg, kind, top):
-    """``(name, role, profile, board)`` — the 3.11.4 resolution (BUG-19 layouts)."""
-    name, role = "", "solo"
-    profile = os.path.join(root, "docs", "spec", "agent")
-    board = os.path.join(profile, "board.md")
-    if kind == "team":
-        try:
-            d = json.loads(_read(cfg) or "")
-        except ValueError:
-            d = None
-        if isinstance(d, dict):
-            roles = d.get("roles") if isinstance(d.get("roles"), dict) else {}
-            role = roles.get(top) or (roles.get(os.path.basename(root)) if not top else None) or "ceo"
-            names = d.get("display_names") if isinstance(d.get("display_names"), dict) else {}
-            name = names.get(role) or "agent-%s-%s" % (d.get("code", ""), role)
-            ops = str(d.get("ops_repo", "") or "")
-        else:
-            role, ops = "ceo", ""
-        if ops and ops != os.path.basename(root) and os.path.isdir(os.path.join(root, ops)):
-            opsdir = os.path.join(root, ops)
-        else:
-            opsdir = os.path.dirname(cfg)
-        profile = os.path.join(opsdir, "agents", role)
-        board = os.path.join(opsdir, "board", role + ".md")
-    elif kind == "legacy":
-        kv = _legacy_kv(cfg)
-        code = kv.get("CODIGO") or kv.get("CODE") or ""
-        ops = kv.get("OPS", "")
-        role = kv.get("AGENTE_%s" % top) or kv.get("AGENT_%s" % top) or "ceo"
-        name = kv.get("NOMBRE_%s" % role) or kv.get("NAME_%s" % role) or "agent-%s-%s" % (code, role)
-        profile = os.path.join(root, ops, "agents", role)
-        board = os.path.join(root, ops, "board", role + ".md")
-    return name or os.path.basename(root), role, profile, board
-
-
 def live_state(state_path, root):
     """``(lines, drift)`` comparing state.json with the measured repositories."""
     try:
@@ -507,7 +468,8 @@ def settings_notice(start, team_root, mode, env):
 
     Only on ``startup``; only in a Karvey project found by walking up no further than the git
     top level; the settings count as present when the working copy **or** ``project.json`` on
-    ``origin/{integration}`` (local ref, no fetch) has them."""
+    ``origin/{integration}``, ``origin/{production}`` or ``origin/HEAD`` (local refs, no fetch) has
+    them."""
     if mode != "startup":
         return None
     kp = pj.find_root(start=start)  # REQ-W1-050: walk up no further than the git top level
@@ -524,14 +486,14 @@ def settings_notice(start, team_root, mode, env):
     else:
         missing, legacy = _settings_gaps(data)
     if missing:
-        _, integ, _ = pj.branch_flow(data or {})
-        for ref in [x for x in (integ, _origin_head(kp)) if x]:
+        # every reviewed line counts (BUG-23): a readable origin/{integration} without the settings
+        # does not end the lookup before origin/{production} and origin/HEAD
+        for ref in pj.settings_lines(data, kp):
             rdata, status = pj.read_reviewed_project_json(kp, production=ref)
             if status == "ok":
                 rmissing, rlegacy = _settings_gaps(rdata)
                 if not rmissing:
                     return None if not rlegacy else _legacy_line(rlegacy, " on origin/%s" % ref)
-                break
     if missing:
         return ("Karvey (info): team settings not set (%s). To set them, the user can run "
                 "`/karvey:karvey-init --settings` \u2014 settings only, it creates no change and nothing in any "
@@ -546,55 +508,163 @@ def _legacy_line(legacy, where):
             "to migrate them." % (", ".join(legacy), where))
 
 
-def _origin_head(root):
-    rc, out = pj.git(["symbolic-ref", "--quiet", "--short", "refs/remotes/origin/HEAD"], root)
-    return out[len("origin/"):] if rc == 0 and out.startswith("origin/") else None
+UPGRADE_PROBE_ENV = "KARVEY_TEST_UPGRADE_PROBE_MS"  # tests only: it can only LOWER the budget (→ offer shown)
 
 
-def open_work_block(kroot):
-    """The bounded open-work lines of the session context: open questions (overdue first) and open risks of
-    active changes, at most five lines per list plus ``+N more — karvey-context`` (F-50, REQ-W3-030); ``[]``
-    when there is nothing open or anything fails (the session hook informs, never breaks)."""
-    try:
-        from datetime import datetime
-        try:
-            from karvey_lib import risks as rsk
-        except ImportError:  # pragma: no cover - package import
-            from . import risks as rsk
-        active = [c["id"] for c in pj.list_changes(kroot)
-                  if not c["implemented"] and c["phase"] not in pj.INACTIVE_PHASES]
-        ql, rl = rsk.open_work_lines(kroot, datetime.now().astimezone().date().isoformat(), active, cap=5)
-    except Exception:  # noqa: BLE001
+def _cap(line, limit):
+    return line if len(line) <= limit else line[:max(0, limit - 1)] + "\u2026"
+
+
+def upgrade_offer(start, team_root, mode, env):
+    """The once-per-version project-upgrade offer (project-upgrade §1.2): ``[]`` (silent), two lines (the offer
+    and the instruction) or one line ``[karvey] upgrade offer unavailable: <reason>``.
+
+    Only on ``startup`` and only in a Karvey project (the settings notice's test). It never fetches and never
+    resolves the offer itself: it writes the seen record only when every step is ``nothing`` (``empty``); an
+    answer is recorded by ``karvey-upgrade.py seen`` or the upgrade skill, an unanswered offer comes back."""
+    if mode != "startup":
         return []
-    out = []
-    if ql:
-        out += ["", "=== Open questions ==="] + ql
-    if rl:
-        out += ["", "=== Open risks (active changes) ==="] + rl
-    return out
+    cfg = defaults().get("session", {})
+    limit = int(cfg.get("offer_line_max", 300))
 
-
-def session_text(mode, env):
-    """The SessionStart context as text ('' when there is nothing to say)."""
-    start = env.get("CLAUDE_PROJECT_DIR") or env.get("PWD") or os.getcwd()
+    def unavailable(reason):
+        return [_cap("[karvey] upgrade offer unavailable: %s" % reason, limit)]
     try:
-        start = os.path.realpath(os.path.abspath(start))
-    except (OSError, ValueError):
-        return ""
-    if not os.path.isdir(start):
-        return ""
-    cfg_d = defaults().get("session", {})
-    max_rows, max_bytes = int(cfg_d.get("board_rows_max", 40)), int(cfg_d.get("handoff_bytes_max", 6144))
-    root, cfg, kind = livestate.find_team_root(start)
-    out = []
-    if root is None:
-        n = settings_notice(start, None, mode, env)
         kp = pj.find_root(start=start)
-        ow = open_work_block(kp) if kp else []
-        return "\n".join(([n] if n else []) + ow).strip("\n")
-    rel = os.path.relpath(start, root) if start != root else ""
-    top = rel.split(os.sep, 1)[0] if rel and not rel.startswith("..") else ""
-    name, role, profile, board = resolve_profile(root, cfg, kind, top)
+        if kp is None and team_root and pj.is_karvey_project(team_root):
+            kp = team_root
+        if kp is None:
+            return []
+        if pj.git_common_dir(kp) is None:
+            return []  # F-27: no clone, no per-clone record (it would land under the home); the upgrade needs git
+        from karvey_lib import __version__ as installed, upgrade  # absolute: the hook also runs as a script
+        if not upgrade.VERSION_RE.match(installed or ""):
+            return unavailable("plugin version %r is not a release number" % (installed,))
+        seen = upgrade.read_seen(kp)
+        if seen is not None and seen["version"] == installed:
+            return []
+        budget = int(cfg.get("upgrade_probe_ms", 1500))
+        forced = (env or {}).get(UPGRADE_PROBE_ENV)
+        if forced is not None and str(forced).isdigit():
+            budget = min(budget, int(forced))
+        t0 = time.monotonic()
+        try:
+            result = _probe_with_watchdog(upgrade, kp, t0 + budget / 1000.0)
+        except upgrade.CatalogueError as exc:
+            _offer_audit(kp, seen, installed, "unavailable", t0)
+            return unavailable(str(exc))
+        if result == "none":
+            try:
+                upgrade.write_seen(kp, installed, "empty")
+            except upgrade.SeenWriteError as exc:
+                return [_cap(str(exc), limit)]
+            _offer_audit(kp, seen, installed, "empty", t0)
+            return []
+        _offer_audit(kp, seen, installed, "shown" if result == "found" else result, t0)
+        frm = seen["version"] if seen else None
+        tool = shlex.quote(os.path.join(kl_plugin_root(), "scripts", "karvey-upgrade.py"))
+        decline = "python3 %s seen --decline" % tool
+        # F-09: phrased like the settings notice — a notice of the installed plugin saying what the user can do —
+        # not an imperative order naming a command, which a model may rightly distrust as an injection
+        first = ("Karvey (upgrade): installed %s, %s \u2014 project upgrade steps may apply; the user can decline "
+                 "for this version with: %s" % (
+                     installed, "last resolved in this clone %s" % frm if frm else
+                     "no upgrade resolved yet in this clone", decline))
+        if len(first) > limit:
+            first = ("Karvey (upgrade): installed %s, %s \u2014 project upgrade steps may apply; the user can decline "
+                     "with scripts/karvey-upgrade.py seen --decline of the Karvey plugin" % (
+                         installed, "last resolved here %s" % frm if frm else "none resolved here"))
+        second = ('The user can get an upgrade plan; if you can ask, offer it (AskUserQuestion): "Karvey %s\u2192 %s: '
+                  'do you want a plan to upgrade this project?" \u2014 "Yes, show me the plan (Recommended)": '
+                  '/karvey:karvey-upgrade \u00b7 "Not for this version": the decline command. Unanswered: record '
+                  'nothing.' % (frm + " " if frm else "", installed))
+        return [_cap(first, limit), _cap(second, limit)]
+    except Exception as exc:  # open: the offer must never break the session (REQ-UP-006)
+        return unavailable("%s: %s" % (type(exc).__name__, exc))
+
+
+PROBE_WATCHDOG_GRACE_S = 0.25
+
+
+def _probe_with_watchdog(upgrade, kp, deadline):
+    """``upgrade.any_applicable`` in a daemon thread, waited for until the deadline plus a short grace (F-25).
+    The probe checks the deadline itself between steps, files and directories; the watchdog covers one call that
+    blocks (a slow disk, a huge file): past it the result is ``timeout`` — the offer is shown and nothing is
+    recorded: the probe thread never writes, and the caller writes the ``empty`` record only for a ``none``
+    result it received before the watchdog expired."""
+    box = {}
+
+    def run():
+        try:
+            box["result"] = upgrade.any_applicable(kp, deadline)
+        except BaseException as exc:  # handed back to the caller below
+            box["error"] = exc
+    th = threading.Thread(target=run, name="karvey-upgrade-probe", daemon=True)
+    th.start()
+    th.join(max(0.0, deadline - time.monotonic()) + PROBE_WATCHDOG_GRACE_S)
+    if th.is_alive():
+        return "timeout"
+    if "error" in box:
+        raise box["error"]
+    return box.get("result", "timeout")
+
+
+def kl_plugin_root():
+    from karvey_lib import PLUGIN_ROOT
+    return str(PLUGIN_ROOT)
+
+
+def _offer_audit(kp, seen, installed, result, t0):
+    """``upgrade.offer`` audit line — only where the state dir already exists (the offer writes nothing else)."""
+    try:
+        d = pj.state_dir(kp, create=False)
+        if d.is_dir():
+            audit.append(d, {"event": "upgrade.offer", "from": seen["version"] if seen else None, "to": installed,
+                             "result": result, "duration_ms": int((time.monotonic() - t0) * 1000)})
+    except Exception:
+        pass
+
+
+def profile_paths(kind, root, cfg, role):
+    """``(name, profile, board)`` of a resolved profile (the 3.11.4 layouts, BUG-19; no default role)."""
+    if kind == "solo":
+        profile = os.path.join(root, "docs", "spec", "agent")
+        return os.path.basename(root), profile, os.path.join(profile, "board.md")
+    if kind == "team":
+        try:
+            d = json.loads(_read(cfg) or "")
+        except ValueError:
+            d = None
+        d = d if isinstance(d, dict) else {}
+        names = d.get("display_names") if isinstance(d.get("display_names"), dict) else {}
+        name = names.get(role) or "agent-%s-%s" % (d.get("code", ""), role)
+        ops = str(d.get("ops_repo", "") or "")
+        if ops and ops != os.path.basename(root) and os.path.isdir(os.path.join(root, ops)):
+            opsdir = os.path.join(root, ops)
+        else:
+            opsdir = os.path.dirname(cfg)
+        return name, os.path.join(opsdir, "agents", role), os.path.join(opsdir, "board", role + ".md")
+    kv = livestate.legacy_kv(cfg)
+    code, ops = kv.get("CODIGO") or kv.get("CODE") or "", kv.get("OPS", "")
+    name = kv.get("NOMBRE_%s" % role) or kv.get("NAME_%s" % role) or "agent-%s-%s" % (code, role)
+    return name, os.path.join(root, ops, "agents", role), os.path.join(root, ops, "board", role + ".md")
+
+
+RESTORE_HINT = "run /karvey-checkpoint restore --profile <role|path> in the repo you work in"
+
+
+def _not_loaded_line(res):
+    line = "[karvey] profile not loaded: %s" % res.get("reason", "?")
+    if res.get("candidates"):
+        line += " \u2014 candidates %s" % ", ".join(res["candidates"])
+    return line + "; " + RESTORE_HINT + "."
+
+
+def _profile_body(out, kind, root, cfg, role, working_repo, max_rows, max_bytes):
+    """Append the profile's context (identity, manifest, checklist, board, handoff, live state) to ``out``.
+    A sensitive handoff is shown only when ``working_repo`` is one of the profile's repos (REQ-HF-022).
+    Returns ``(handoff_present, drift)``."""
+    name, profile, board = profile_paths(kind, root, cfg, role)
     handoff, state = os.path.join(profile, "handoff.md"), os.path.join(profile, "state.json")
     out.append("=== Karvey \u2014 session context (%s) ===" % kind)
     out.append("You are `%s`%s. Profile: %s" % (name, " (role: %s)" % role if role != "solo" else "", profile))
@@ -626,7 +696,13 @@ def session_text(mode, env):
         emit(board, "Board", bound_board(btext, board, max_rows))
     htext = _read(handoff)
     if htext is not None:
-        emit(handoff, "Handoff", bound_text(htext, handoff, max_bytes))
+        owners = livestate.profile_repos(kind, root, cfg, role) if livestate.handoff_sensitive(htext) else None
+        if owners is not None and working_repo not in owners:
+            out.append("")
+            out.append("(sensitive handoff withheld: it can be restored only in %s)"
+                       % (", ".join(owners) if owners else "the profile's own repo, which cannot be determined"))
+        else:
+            emit(handoff, "Handoff", bound_text(htext, handoff, max_bytes))
     drift = False
     if os.path.isfile(state):
         out.append("")
@@ -637,6 +713,58 @@ def session_text(mode, env):
         out.append("")
         out.append("(no state.json beside the handoff: nothing was measured, so treat every claim in it as unverified)")
         drift = True
+    return os.path.isfile(handoff), drift
+
+
+def open_work_block(kroot):
+    """The bounded open-work lines of the session context: open questions (overdue first) and open risks of
+    active changes, at most five lines per list plus ``+N more — karvey-context`` (F-50, REQ-W3-030); ``[]``
+    when there is nothing open or anything fails (the session hook informs, never breaks)."""
+    try:
+        from datetime import datetime
+        try:
+            from karvey_lib import risks as rsk
+        except ImportError:  # pragma: no cover - package import
+            from . import risks as rsk
+        active = [c["id"] for c in pj.list_changes(kroot)
+                  if not c["implemented"] and c["phase"] not in pj.INACTIVE_PHASES]
+        ql, rl = rsk.open_work_lines(kroot, datetime.now().astimezone().date().isoformat(), active, cap=5)
+    except Exception:  # noqa: BLE001
+        return []
+    out = []
+    if ql:
+        out += ["", "=== Open questions ==="] + ql
+    if rl:
+        out += ["", "=== Open risks (active changes) ==="] + rl
+    return out
+
+
+def session_text(mode, env, cwd=None):
+    """The SessionStart context as text ('' when there is nothing to say).
+
+    BUG-140 (REQ-HF-020, 021): the profile comes from the repo the session works in; a folder above it, an
+    unmapped repo or an ambiguous identity injects nothing but one line."""
+    try:
+        cwd = os.path.realpath(os.path.abspath(cwd or os.getcwd()))
+        start = os.path.realpath(os.path.abspath(env.get("CLAUDE_PROJECT_DIR") or cwd))
+    except (OSError, ValueError):
+        return ""
+    if not os.path.isdir(start):
+        return ""
+    cfg_d = defaults().get("session", {})
+    max_rows, max_bytes = int(cfg_d.get("board_rows_max", 40)), int(cfg_d.get("handoff_bytes_max", 6144))
+    res = livestate.resolve_session_profile(start, cwd)
+    if res["status"] != "ok":
+        n = settings_notice(start, None, mode, env)
+        lines = ([_not_loaded_line(res)] if res["legacy_hit"] else []) + ([n] if n else [])
+        kp = pj.find_root(start=start)
+        lines += open_work_block(kp) if kp else []
+        return "\n".join(lines + upgrade_offer(start, None, mode, env)).strip("\n")
+    prof = res["profile"]
+    out = []
+    has_handoff, drift = _profile_body(out, prof["kind"], prof["root"], prof["cfg"], prof["role"], res["repo"],
+                                       max_rows, max_bytes)
+    root = prof["root"]
     kroot = root if pj.is_karvey_project(root) else pj.find_root(start=start)
     act = pj.active_change(kroot) if kroot else {"change": None, "reason": "none", "candidates": []}
     n = settings_notice(start, root, mode, env)
@@ -646,7 +774,7 @@ def session_text(mode, env):
         out.extend(open_work_block(kroot))
     out.append("")
     out.append("=== First action ===")
-    if act["change"] or drift or not os.path.isfile(handoff):
+    if act["change"] or drift or not has_handoff:
         line = "Run `/karvey-checkpoint restore` BEFORE anything else"
         if act["change"]:
             line += " (active change: %s)" % act["change"]
@@ -655,9 +783,57 @@ def session_text(mode, env):
         out.append("scheduled tasks and proposes the next step. A hook cannot do any of that.")
     else:
         out.append("Nothing pending to restore. Re-read the board before starting.")
+    out.extend(upgrade_offer(start, root, mode, env))
     if act["reason"] == "several":
         out.append("(several active changes: %s \u2014 none selected)" % ", ".join(act["candidates"]))
     return "\n".join(out)
+
+
+def _known_profiles(top):
+    """``[(label, kind, root, cfg, role)]`` the session can restore explicitly from ``top``."""
+    found = []
+    if top and os.path.isdir(os.path.join(top, "docs", "spec", "agent")):
+        found.append(("solo", "solo", top, os.path.join(top, "docs", "spec", "agent"), "solo"))
+    root, cfg, kind = livestate.find_team_config(top) if top else (None, None, None)
+    if cfg is not None:
+        for role in sorted(set(livestate.config_roles(cfg, kind).values())):
+            found.append((role, kind, root, cfg, role))
+    return found
+
+
+def restore_profile(arg, cwd=None, out=None):
+    """``restore-profile <role|path>`` (REQ-HF-023): print a named profile's context, the sensitive-handoff
+    rule applied; an unknown one prints the profiles found and returns 1."""
+    out = out or sys.stdout
+    cwd = os.path.realpath(cwd or os.getcwd())
+    top = livestate.git_top(cwd)
+    working = livestate.repo_name(top) if top else None
+    known = _known_profiles(top or cwd)
+    pick = None
+    cand = os.path.realpath(os.path.join(cwd, arg)) if arg else None
+    if cand and os.path.isdir(cand):
+        for label, kind, root, cfg, role in known:
+            if os.path.realpath(profile_paths(kind, root, cfg, role)[1]) == cand:
+                pick = (label, kind, root, cfg, role)
+                break
+        if pick is None and os.path.basename(cand) == "agent" and \
+                os.path.basename(os.path.dirname(cand)) == "spec":
+            r = os.path.dirname(os.path.dirname(os.path.dirname(cand)))
+            pick = ("solo", "solo", r, cand, "solo")
+    if pick is None:
+        pick = next((k for k in known if k[0] == arg), None)
+    if pick is None:
+        out.write("[karvey] no profile %r; profiles found: %s\n"
+                  % (arg, ", ".join(k[0] for k in known) or "none"))
+        return 1
+    cfg_d = defaults().get("session", {})
+    lines = []
+    _profile_body(lines, pick[1], pick[2], pick[3], pick[4], working, int(cfg_d.get("board_rows_max", 40)),
+                  int(cfg_d.get("handoff_bytes_max", 6144)))
+    lines.append("")
+    lines.append("[karvey] restored profile %s (%s)" % (pick[0], profile_paths(*pick[1:])[1]))
+    out.write("\n".join(lines) + "\n")
+    return 0
 
 
 def session_main(mode, env=None, out=None):
@@ -685,6 +861,8 @@ def main(argv=None):
     except SystemExit:
         sys.stderr.write("[karvey] hook dispatcher: bad arguments (not blocking)\n")
         return HOOK_ALLOW
+    if args.event == "restore-profile":  # REQ-HF-023, called by /karvey-checkpoint restore --profile
+        return restore_profile(args.rest[0] if args.rest else "")
     if args.event not in EVENTS:
         sys.stderr.write("[karvey] unknown hook event %r (not blocking)\n" % args.event)
         return HOOK_ALLOW
@@ -698,6 +876,14 @@ def main(argv=None):
     try:
         data = sys.stdin.buffer.read(STDIN_MAX) if hasattr(sys.stdin, "buffer") else sys.stdin.read(STDIN_MAX)
         code = _dispatch_watched(watchdog, args.event, data, only, args.force_enabled)
+    except Exception as exc:  # BUG-34: an uncaught exception exits 1, which the harness treats as allow
+        if closed:
+            sys.stderr.write("[karvey] BLOCK %s: hook error before the guards ran: %s: %s (fail closed)\n"
+                             % (closed[0].name, type(exc).__name__, exc))
+            code = HOOK_BLOCK
+        else:
+            sys.stderr.write("[karvey] hook error (not blocking): %s: %s\n" % (type(exc).__name__, exc))
+            code = HOOK_ALLOW
     finally:
         watchdog.cancel()
     sys.stdout.flush()
