@@ -11,6 +11,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/) + human/AI trace
 before a plugin update could not approve a release proposal. Wave 0 of the Karvey 14 plan (D-56) leaves the base clean
 before measuring the baseline.
 
+- Unchanged from 3.12.0: notification destinations come only from `project.json`; projects that took them from tables in a `CLAUDE.md` file declare them under `notifications`.
 - No project upgrade needed: tests and the state tool change; no project file or setting changes.
 
 ### Fixed
