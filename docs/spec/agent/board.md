@@ -1,17 +1,15 @@
 # Board — agente-karvey
 
+The owner's task tracker is the source of truth for open work (rule of 2026-11-30: every task lives there with owner, time, priority and explanation). This board mirrors it for a cold session.
+
 | id | priority | task | state | updated | note |
 |---|---|---|---|---|---|
-| B-01 | high | Wave 1 `wave1-hardening` → Karvey 3.12.0 | in_progress (iteration 1 reopened at architecture rev 1, D-19; E1.F17 open) | 2026-09-25 | worked by ANOTHER session in ~/Dev/karvey (last commit 24-09 22:08; idle since); remaining: architecture rev 1 approval (owner), E1.F17, qa, E1.F16 |
-| B-02 | high | Owner: team-adapters prod phrase (E1.F15.T2) | done | 2026-09-25 | recorded in febcf59 (D-08); lint 0 errors (E1.F15.T3) |
-| B-03 | medium | Converge + archive `team-adapters` (QA NOT approved; BUG-05..17 now RESUELTO on the wave1 branch) | in_progress | 2026-09-24 11:17 -03 | archives after 3.12.0 merges |
-| B-04 | medium | Wave 2 (3.13 → 4.0): lanes, fewer gates, judges R-11, release per change, metrics | todo | 2026-09-24 11:17 -03 | needs owner decisions (panel §6) |
-| B-05 | low | Wave 3 (4.1) | todo | 2026-09-24 11:17 -03 | |
-| B-06 | low | HTML: add it / ja / fr / ko — **last, after all changes** (owner) | todo | 2026-09-24 11:17 -03 | |
-| B-07 | low | graphify `--update` — deferred to the wave1 archive (REQ-W1-062) | todo | 2026-09-24 11:17 -03 | 3.11.3/3.11.4 hotfix docs not yet in the graph |
-| B-08 | info | Matthew reported BUG-18 on 3.11.2 | done | 2026-09-24 11:17 -03 | already fixed in 3.11.3; owner given a message to forward (update to 3.11.4) |
-| B-09 | info | agente-kloketen: verify 3.11.4 on a real new session | awaiting-human | 2026-09-24 11:17 -03 | read-only check passed; real-session check pending the owner |
-| B-10 | info | Owner's local statusline `~/.claude/hooks/statusline-rotacion.sh` changed to 30/50 % on his explicit request (D-18) | done | 2026-09-24 12:05 -03 | not the plugin script; backup in session scratchpad; env ROTAR_CTX_{AMARILLO,ROJO}_PCT |
-| B-11 | high | New change `project-upgrade` (D-20): once-per-version ask → project upgrade plan | requirements generated; **awaiting owner approval** | 2026-09-25 12:07 | worktree ~/Dev/karvey-wt-project-upgrade, branch feature/project-upgrade @877f82b; 32 REQ-UP; D-20 + BL-51 recorded; REQ-UP-005 (no offer when plan empty) to confirm |
-| B-12 | medium | AG-12 cheap pieces (evidence wrapper, clean-context "fiscal" before qa.approved/done) | proposed, not decided | 2026-09-25 | owner asked about agent autonomy; propose as backlog after 3.12.0 |
-| B-13 | low | F-51 statusline stable launcher (README suggests a versioned path that goes stale) | folded into project-upgrade | 2026-09-25 | |
+| B-14 | high | **Karvey 14 plan** (`docs/spec/plans/karvey-14.md`): Waves 0–5, 3.13.5 → 4.x | registered; **owner approval pending** (to be given in the new session) | 2026-12-13 | tracker Epic TSK-13734; waves TSK-13735..13740; review of the source document TSK-13733 |
+| B-15 | high | Wave 0 · PR #34 (BUG-170): rebase on main, fix the `[Unreleased]` owner line (`> 👤 Human owner: …`), QA + `qa-pass`, merge | todo | 2026-12-13 | PR opened by another session (11-11) at the owner's request; CONFLICTING; take it over and tell that session |
+| B-16 | high | Wave 0 · require CI checks on `main` (lint, page, tests; admins included) | todo (needs plan approval: repo settings) | 2026-12-13 | today `main` requires no checks and no reviews |
+| B-17 | high | Wave 0 · CI of `main` red on 128c9ce: `pg-31-destructive` took 1.03 s > 1.00 s on Python 3.9 (macOS + ubuntu) | todo — record as BUG-NN (flaky time limit) | 2026-12-13 | `test_upgrade_steps.LegacyShims.test_the_guard_tables_still_pass` |
+| B-18 | medium | Wave 0 · repo order: archive approval-by-name + project-upgrade; PRs #26 (MERGEABLE) and #29 (CONFLICTING); remove merged worktrees hf2..hf5, project-upgrade; take fb0cf9e off local `main` | todo | 2026-12-13 | PR #27 belongs to another session: do not touch |
+| B-19 | medium | Wave 0 · baseline: repo `karvey-benchmark` with a fixed test change (DB + API + front), run on 3.13.4, record tokens/hours/questions/approvals | todo | 2026-12-13 | before merging any wave |
+| B-20 | medium | mockup-conformance: close the half-done merge (154 staged files) with a commit on its own branch, then pause | todo | 2026-12-13 | Wave 5 re-evaluates it |
+| B-21 | info | wave2 → Wave 1 base; wave3 S-1/S-2 → Wave 2, rest paused; living-docs paused | decided in the plan | 2026-12-13 | |
+| B-06 | low | Method page in it / ja / fr / ko — last | moved to Wave 5 | 2026-12-13 | |
