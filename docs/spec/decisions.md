@@ -351,3 +351,13 @@ corrected, not annotated at the end.
 
 - **Who / when:** Mauricio Quezada Ibáñez, 2026-12-13 13:06 UTC, answering the request to approve `docs/spec/plans/karvey-14.md`. **Approval, verbatim:** «si, tienes que registrarlo en tarien con sus epicas y todo, organizalo para que uses tarien como herramienta de project management»
 - **What:** (1) the Karvey 14 plan (Waves 0–5, 3.13.5 → 4.x) is approved as written: the approval covers Wave 0 in full and the internal work of every wave (D-47, D-54); per wave only the Qué+Cómo gate and Production go back to the owner; (2) the owner's task tracker is where the plugin's work is planned and followed: one board for the plan, the plan's Epic, one feature per wave, a task per plan item with owner, estimate, priority and explanation, one sprint per wave (only one wave open at a time), waves chained by "waiting on", the plugin's bugs registered as tracker bugs under the Epic with their BUG-NN, time logged per work block; (3) `docs/spec/agent/board.md` becomes a pointer to the tracker plus what a cold session needs, not a second list. Tracker keys live in the plan's "Tracking" section.
+
+## D-57 — `team-adapters` archived as a legacy record
+
+- **Who / when:** Mauricio Quezada Ibáñez, 2026-12-13. **Answer, verbatim:** «avanza». It replied to the agent's
+  recommendation: archive `team-adapters` as a legacy record, stating that its gates and its retroactive QA were
+  never approved.
+- **What:** the change folder moves to `docs/spec/changes/archive/2026-12-13-team-adapters/` with `IMPLEMENTED` and
+  a `LEGACY.md` note. Its `spec.json` is left untouched: no approval, skip or phase is recorded after the fact. It
+  shipped in 3.10.0–3.11.1 (D-08).
+

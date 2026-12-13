@@ -341,6 +341,8 @@ class Pre312History(Base):
         root = _path.REPO_ROOT
         tl = root / "docs/spec/changes/archive/2026-09-22-team-layer/spec.json"
         ta = root / "docs/spec/changes/team-adapters/spec.json"
+        if not ta.is_file():  # archived as a legacy record (D-57)
+            ta = root / "docs/spec/changes/archive/2026-12-13-team-adapters/spec.json"
         if not (tl.is_file() and ta.is_file()):
             self.skipTest("not this repository")
         self.assertEqual(run_json("validate", str(tl), "--root", str(root))[1]["errors"], [])
