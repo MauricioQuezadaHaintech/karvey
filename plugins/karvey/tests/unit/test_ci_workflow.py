@@ -121,13 +121,20 @@ class NoPullRequestTarget(unittest.TestCase):
         self.assertTrue(files)
         for wf in files:
             with self.subTest(workflow=wf.name):
-                self.assertNotRegex(wf.read_text(encoding="utf-8"), r"(?m)^\s*pull_request_target\s*:")
+                # block form (`pull_request_target:`), inline (`on: pull_request_target`) and list (`[..., pull_request_target]`)
+                self.assertNotRegex(wf.read_text(encoding="utf-8"), r"(?m)^[^#\n]*\bpull_request_target\b")
 
     def test_external_prs_are_closed_on_a_schedule(self):
         text = (WORKFLOWS / "close-external-prs.yml").read_text(encoding="utf-8")
         self.assertRegex(text, r"(?m)^\s*schedule:\s*$")
         self.assertRegex(text, r'cron:\s*"[^"]+"')
         self.assertIn('"OWNER", "MEMBER", "COLLABORATOR"', text)
+
+    def test_a_pr_is_commented_once_and_one_failure_does_not_stop_the_rest(self):
+        text = (WORKFLOWS / "close-external-prs.yml").read_text(encoding="utf-8")
+        self.assertIn("<!-- karvey-close-external-pr -->", text)  # the comment is posted once, then only closed
+        self.assertIn('"keep-open"', text)  # the owner can keep an external PR open
+        self.assertRegex(text, r"try \{[\s\S]*catch \(err\)")
 
 
 if __name__ == "__main__":

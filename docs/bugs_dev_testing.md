@@ -2615,7 +2615,7 @@ that has it); red without the fix. Indexed in `plugins/karvey/tests/regression/t
 ## BUG-172 — The workflow that closes external PRs stopped starting
 - **Priority:** medium
 - **Detected:** 2026-12-13 (PR #35, run 49114533464) · **Component:** .github/workflows/close-external-prs.yml
-- **Change / origin:** field report — CI of PR #35; Karvey 14, Wave 0 (tracker TSK-13743)
+- **Change / origin:** field report — CI of PR #35; Karvey 14, Wave 0 (found while doing TSK-13743)
 - **Tracker:** TSK-13787
 - **Current state:** EN FIX (fix on `fix/bug172-close-external-prs-schedule`; RESUELTO once the first scheduled run after the merge succeeds)
 
@@ -2639,11 +2639,14 @@ theory that its node20 runtime stopped the run; the run on PR #37 still ended `s
 The workflow no longer uses `pull_request_target`: it runs on a schedule (hourly) and on demand, lists the open PRs
 and closes those whose author is not OWNER, MEMBER or COLLABORATOR. A schedule runs in the base repository's context
 and never touches a PR's code, so no event policy has to be opened for a risky trigger. An external PR is now closed
-within the hour instead of at once.
+within the hour instead of at once. The comment is posted once (a hidden marker), so a PR that cannot be closed is
+not commented every hour; one failing PR does not stop the others and marks the run failed; an external PR the
+owner wants open carries the `keep-open` label. GitHub disables a public repository's scheduled workflows after 60
+days without activity and says so by e-mail: re-enable the workflow then (noted in the workflow's header).
 
 ### Regression test
 `plugins/karvey/tests/unit/test_ci_workflow.py`:
-- `NoPullRequestTarget` checks that no workflow uses `pull_request_target`, and that `close-external-prs` runs on a schedule and keeps the owner, members and collaborators out. Red without the fix.
+- `NoPullRequestTarget` checks that no workflow uses `pull_request_target` in any form (block, inline or list), that `close-external-prs` runs on a schedule and keeps the owner, members and collaborators out, and that it comments once, honours `keep-open` and isolates a failure. Red without the fix. The script was also run against fake clients: the owner's PRs are untouched, an already-commented PR is only closed, `keep-open` is skipped, and one failure is isolated and fails the run.
 - `PinnedActions` checks that every action is pinned by SHA.
 
 Both are indexed in `plugins/karvey/tests/regression/test_incidents.py`.

@@ -446,6 +446,7 @@ INDEX = {
     "BUG-172": [  # field report: the workflow that closes external PRs stopped starting (pull_request_target blocked)
         ("unit", "test_ci_workflow.py", "NoPullRequestTarget.test_no_workflow_uses_pull_request_target"),
         ("unit", "test_ci_workflow.py", "NoPullRequestTarget.test_external_prs_are_closed_on_a_schedule"),
+        ("unit", "test_ci_workflow.py", "NoPullRequestTarget.test_a_pr_is_commented_once_and_one_failure_does_not_stop_the_rest"),
         ("unit", "test_ci_workflow.py", "PinnedActions.test_every_uses_is_a_full_sha"),
     ],
 }
