@@ -4,17 +4,25 @@ name: Close external PRs
 # automáticamente cualquier PR de quien no sea owner/colaborador,
 # redirigiendo a Discussions. Solo afecta a ESTE repo.
 #
-# BUG-172: corre por horario, no con pull_request_target. Desde el 2026-12-02 GitHub bloquea
-# pull_request_target por defecto en repos públicos (startup_failure sin jobs). Un horario corre
-# en el contexto del repo base y nunca toca código de un PR, así que no hace falta abrir ese evento.
-# Ojo: GitHub desactiva los workflows programados de un repo público tras 60 días sin actividad y
-# avisa por correo; si llega ese aviso, reactivarlo en Actions (o con un commit) para que siga cerrando.
+# BUG-172: no usa pull_request_target. Desde el 2026-12-02 GitHub lo bloquea por defecto en repos
+# públicos (startup_failure sin jobs). Corre cuando termina el CI de cualquier PR (workflow_run, en el
+# contexto del repo base, no bloqueado por esa política). El payload de un fork no trae el PR, así que el
+# script revisa todos los PRs abiertos. El horario queda como respaldo, aunque en este repo nunca disparó.
+# Límite: el PR de un primer contribuidor no corre CI hasta que el dueño lo aprueba; ese PR se cierra a mano
+# (o al aprobar su CI). Si GitHub desactiva los workflows programados tras 60 días sin actividad, reactivarlo.
 # Un PR externo que el dueño quiera mantener abierto lleva la etiqueta "keep-open".
 
 on:
+  workflow_run:
+    workflows: ["Plugin lint and tests"]
+    types: [completed]
   schedule:
     - cron: "17 * * * *"
   workflow_dispatch:
+
+concurrency:
+  group: close-external-prs
+  cancel-in-progress: false
 
 permissions:
   pull-requests: write

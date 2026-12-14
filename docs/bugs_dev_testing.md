@@ -2617,7 +2617,7 @@ that has it); red without the fix. Indexed in `plugins/karvey/tests/regression/t
 - **Detected:** 2026-12-13 (PR #35, run 49114533464) · **Component:** .github/workflows/close-external-prs.yml
 - **Change / origin:** field report — CI of PR #35; Karvey 14, Wave 0 (found while doing TSK-13743)
 - **Tracker:** TSK-13787
-- **Current state:** RESUELTO
+- **Current state:** EN FIX (reopened: the schedule never fired; RESUELTO once a run triggered by the CI of a PR succeeds)
 
 ### Reproduction
 Open a PR: `Close external PRs` (pull_request_target) ends in `startup_failure` with no job and no log; until
@@ -2644,6 +2644,18 @@ not commented every hour; one failing PR does not stop the others and marks the 
 owner wants open carries the `keep-open` label. GitHub disables a public repository's scheduled workflows after 60
 days without activity and says so by e-mail: re-enable the workflow then (noted in the workflow's header).
 
+**Reopened (2026-12-13 23:36 UTC).** The hourly schedule never fired, from the merge at 14:39 until 23:36, and still
+not after the workflow was disabled and enabled again at 22:08. The first close was based on the manual run alone; the
+schedule trigger was never observed (QA-22 had pointed this out). The close now also runs when the CI workflow
+(«Plugin lint and tests») completes on any PR, through `workflow_run`. That trigger runs in the base repository's
+context and the default policy does not block it. Its payload lists no PR for forks, so the script still scans every
+open PR. A concurrency group keeps two runs from commenting the same PR twice. The schedule stays as a fallback.
+Limit (QA-26 of PR #40): the repository asks the owner to approve the CI of every first-time contributor, so such a
+PR triggers nothing until then, and the schedule does not fire: **today a first-time contributor's PR is closed by
+hand** (or when the owner approves its CI). Closing it at once would need a repository event policy that allows
+`pull_request_target` for this one workflow (the documented way; safe here because the job never checks out PR code)
+— a security setting the owner decides.
+
 ### Regression test
 `plugins/karvey/tests/unit/test_ci_workflow.py`:
 - `NoPullRequestTarget` checks that no workflow uses `pull_request_target` in any form (block, inline or list), that `close-external-prs` runs on a schedule and keeps the owner, members and collaborators out, and that it comments once, honours `keep-open` and isolates a failure. Red without the fix. The script was also run against fake clients: the owner's PRs are untouched, an already-commented PR is only closed, `keep-open` is skipped, and one failure is isolated and fails the run.
@@ -2657,6 +2669,7 @@ Both are indexed in `plugins/karvey/tests/regression/test_incidents.py`.
 | 2026-12-13 | EN FIX | Mauricio Quezada Ibáñez + Claude Opus 5.5 | Karvey 14, Wave 0 (`fix/ci-close-external-prs`, PR #36): SHA pin, cause unproven (QA-10) |
 | 2026-12-13 | EN FIX | Mauricio Quezada Ibáñez + Claude Opus 5.5 | PR #37 still `startup_failure`: real cause is GitHub's 2026-12-02 default policy; moved to a schedule |
 | 2026-12-13 | RESUELTO | Mauricio Quezada Ibáñez + Claude Opus 5.5 | PR #38 merged (a0db98b); manual run 49122723566 on main started and succeeded, no owner PR closed. The hourly schedule (first run due at :17) is checked by the health task of the tracker bug, not by this state |
+| 2026-12-13 | EN FIX | Mauricio Quezada Ibáñez + Claude Opus 5.5 | reopened: no scheduled run 14:39–23:36 (also after a re-enable); close also on `workflow_run` of the CI (`fix/bug172-workflow-run`) |
 
 ## BUG-173 — An archive PR cannot pass the prod-gate
 - **Priority:** medium
