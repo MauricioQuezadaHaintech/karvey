@@ -1,21 +1,21 @@
 # Handoff — agente-karvey
 
-## 0. Verified state — 2026-12-13 22:05 UTC
+## 0. Verified state — 2026-12-14 16:40 UTC
 Captured with commands (`state.json` beside this file is written last by `karvey-handoff-capture.py`). If it does not match on startup, this handoff has aged: believe the commands.
 
 | Repo / item | Branch | Last commit | Published? |
 |---|---|---|---|
-| origin/main | main | 985555a Merge PR #37 (archive + Karvey 14 plan) | `plugin.json` 3.13.5; `claude plugin list` shows 3.13.5 in both local accounts; CI of `main` green (a0db98b run 49122716693) |
-| `main` protection | — | 6 required checks (lint, page, tests ubuntu-24.04/macos × 3.9/3.12), `enforce_admins` true | `gh api …/branches/main/protection` |
-| ~/Dev/karvey (main clone) | main | fb0cf9e (another session's note, backed up on `chore/handoff-2026-11-02-aura-note`), 46 behind / 1 ahead | another session's uncommitted `manifest.md` + `state.json`: do not move this HEAD |
-| ~/Dev/karvey-wt-handoff | chore/handoff-2026-12-13-wave0 | this handoff | pushed, no PR (a docs PR has to be merged by the owner until BUG-173 is fixed) |
-| Open PRs | — | only #27 (another session's) | — |
+| origin/main | main | f4bd100 Merge PR #40 (BUG-172 `workflow_run`) | `plugin.json` 3.13.5; `claude plugin list` shows 3.13.5; CI of `main` green |
+| `main` protection | — | 6 required checks, `enforce_admins` true | `gh api …/branches/main/protection` |
+| ~/Dev/karvey (main clone) | main | aligned with `origin/main` on 2026-12-14 | its old uncommitted files are on the local-only branch `rescue/main-clone-2026-12-14-local-only` (names a client: never push) |
+| ~/Dev/karvey-wt-close | chore/day-close-2026-12-14 | this handoff + BUG-172/BUG-52 records | PR opened; a docs/test PR is merged by the owner until BUG-173 is fixed |
+| Open PRs | — | only the day-close PR | #27 closed as superseded |
 | Worktrees | living-docs, mockup, wave2, wave3 — paused, all pushed | — | none merged |
-| ~/Dev/karvey-benchmark | main, tag `baseline-app` | reference app + fixed request | local only, not on GitHub |
-| Plan marker | — | present (Karvey 14 plan, approved 2026-12-13, D-56) | stays until the plan ends or the owner says stop |
+| ~/Dev/karvey-benchmark | main, tag `baseline-app` | reference app + fixed request | local only |
+| Plan marker | — | present (Karvey 14 plan, D-56) | stays until the plan ends or the owner says stop |
 
 ## 1. Blocking right now
-Nothing blocks Wave 0 on the agent's side. Two items wait on the owner (board → «Waiting on the owner»): running the benchmark baseline together (Wave 1 waits on it), and what to do with `team-adapters`.
+Only the benchmark baseline (TSK-13749), which needs the owner in the session; Wave 1 waits on it.
 
 ## 2. Who I am
 `manifest.md` · board `board.md` · checklist `checklist.md`. Maintainer agent of the Karvey plugin (public repo, neutral content). The owner approves every gate. Product repos and the owner's global config are not mine.
@@ -33,14 +33,13 @@ Nothing blocks Wave 0 on the agent's side. Two items wait on the owner (board �
 `docs/spec/decisions.md`. Most load-bearing now: D-47 (inquiry is free; consequential work needs an approved plan, which never expires by time), D-54 (one approval, the plan's; no clock), D-55 (no production without QA, the agent runs and records it). The Karvey 14 plan supersedes the previous wave plan (wave2 → 3.14.0, wave3 → 3.15.0, mockup-conformance → 3.16.0, living-docs → 3.17.0).
 
 ## 7. In flight, and what I am waiting for
-- Owner: run the benchmark baseline (TSK-13749) in a session together; decide `team-adapters`.
-- BUG-172: the hourly schedule of `close-external-prs` (first runs at :17) — the manual run passed; look at one scheduled run.
-- The Mac browser agent got a queued request (read the startup_failure message of a run): no longer needed, the cause was found.
+- Owner: run the benchmark baseline together.
+- Owner to decide (QA-26): first-time contributors' PRs closed by hand (option A, recommended) or a repository event policy allowing `pull_request_target` for that workflow only (B).
 
 ## 8. What a new session CANNOT derive from the repo
 - **Session hook drift:** a long session keeps the hooks it loaded; this one ran 3.13.2 hooks and they refused valid approvals (BUG-170). Merges from a drifted session need the owner's `! gh pr merge …`. Rotate after every plugin update.
 - **An archive PR cannot pass the prod-gate (BUG-173):** the change folder has moved to `archive/` and `qa-pass` refuses reviews there; the owner merges such PRs (`! gh pr merge N --merge`) until Wave 1 fixes it.
-- **GitHub blocks `pull_request_target` by default on public repos since 2026-12-02** (startup_failure, 0 jobs, no log): never use that trigger here; `close-external-prs` runs on a schedule.
+- **GitHub blocks `pull_request_target` by default on public repos since 2026-12-02** (startup_failure, 0 jobs, no log): never use that trigger here. `close-external-prs` runs on `workflow_run` of the CI; its hourly schedule fired once in 26 h, hours late — never rely on it.
 - **The repo is public:** no client names, tenant ids or internal scope in any commit (a manifest line with them was kept out of PR #37 and its branch deleted).
 - **`karvey-state advance … archived` writes `spec.json` before the `git mv`:** stage the moved folder with `git add -A docs/spec/changes` in the archive commit.
 - **Inline python naming approval endpoints is blocked by the prod-gate:** write such scripts to the scratchpad and run them from there.
@@ -54,4 +53,4 @@ Nothing blocks Wave 0 on the agent's side. Two items wait on the owner (board �
 None.
 
 ## 10. Last updated
-2026-12-13 22:05 UTC · agente-karvey · Wave 0 closed except the benchmark run: 3.13.5 released (BUG-169, 170, 171), BUG-172 fixed after a refuted first diagnosis, `main` protected, four changes archived (PR #37), BUG-173 found. Ready to rotate.
+2026-12-14 16:40 UTC · agente-karvey · Wave 0 closed except the benchmark run: BUG-172 resolved with `workflow_run` after a second premature close, team-adapters archived (D-57), main clone aligned, PR #27 closed as superseded (BUG-52 recorded, test ported). Ready to rotate.

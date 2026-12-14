@@ -440,6 +440,11 @@ INDEX = {
     "BUG-170": [  # field report: a session on older hooks approves a proposal written by the installed version
         ("unit", "test_release_proposal.py", "Security.test_a_session_on_older_hooks_accepts_the_proposal"),
     ],
+    "BUG-52": [  # field report: the az PR lookup lost the command's --org (fixed on main by BUG-141)
+        ("unit", "test_prod_gate_az_org.py", "AzPrLookupKeepsTheOrganization.test_prod_candidates_carries_the_org"),
+        ("unit", "test_prod_gate_az_org.py", "AzPrLookupKeepsTheOrganization.test_org_is_forwarded"),
+        ("unit", "test_prod_gate_az_org.py", "AzPrLookupKeepsTheOrganization.test_organization_long_form_is_forwarded"),
+    ],
     "BUG-171": [  # field report: the CI tests job could not install python 3.9 on ubuntu-latest (26.04)
         ("unit", "test_ci_workflow.py", "MinimumPython.test_linux_runs_on_a_pinned_image_that_has_it"),
     ],
