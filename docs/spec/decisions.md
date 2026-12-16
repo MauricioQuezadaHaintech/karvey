@@ -361,3 +361,12 @@ corrected, not annotated at the end.
   a `LEGACY.md` note. Its `spec.json` is left untouched: no approval, skip or phase is recorded after the fact. It
   shipped in 3.10.0–3.11.1 (D-08).
 
+## D-58 — The benchmark runs with a simulated owner
+
+- **Who / when:** Mauricio Quezada Ibáñez, 2026-12-16. **Answer, verbatim:** «si». It replied to the proposal to run the
+  baseline with a simulated owner, a second model under a fixed answering policy, because the owner would not be in
+  the session.
+- **What:** every benchmark run, the baseline included, is driven by `karvey-benchmark/harness/` (driver, fixed owner
+  policy, fixed reviewer list), so the runs are comparable. The owner's own time and friction are not measured; one
+  run with the owner present may later calibrate that gap.
+
