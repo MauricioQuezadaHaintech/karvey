@@ -1,13 +1,14 @@
 {
-  "saved_at": "2026-09-25T12:07:39+00:00",
+  "saved_at": "2026-12-14T17:31:10+00:00",
   "repos": [
     {
-      "path": "karvey",
-      "branch": "feature/wave1-hardening",
-      "commit": "a249445",
-      "uncommitted": 1,
+      "path": "../karvey",
+      "branch": "main",
+      "commit": "f4bd100",
+      "uncommitted": 0,
       "measured": true
     }
   ],
-  "scheduled_tasks": 0
+  "scheduled_tasks": 0,
+  "ready_to_rotate": true
 }

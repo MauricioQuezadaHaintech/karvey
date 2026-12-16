@@ -2617,7 +2617,7 @@ that has it); red without the fix. Indexed in `plugins/karvey/tests/regression/t
 - **Detected:** 2026-12-13 (PR #35, run 49114533464) · **Component:** .github/workflows/close-external-prs.yml
 - **Change / origin:** field report — CI of PR #35; Karvey 14, Wave 0 (found while doing TSK-13743)
 - **Tracker:** TSK-13787
-- **Current state:** EN FIX (reopened: the schedule never fired; RESUELTO once a run triggered by the CI of a PR succeeds)
+- **Current state:** RESUELTO
 
 ### Reproduction
 Open a PR: `Close external PRs` (pull_request_target) ends in `startup_failure` with no job and no log; until
@@ -2670,6 +2670,7 @@ Both are indexed in `plugins/karvey/tests/regression/test_incidents.py`.
 | 2026-12-13 | EN FIX | Mauricio Quezada Ibáñez + Claude Opus 5.5 | PR #37 still `startup_failure`: real cause is GitHub's 2026-12-02 default policy; moved to a schedule |
 | 2026-12-13 | RESUELTO | Mauricio Quezada Ibáñez + Claude Opus 5.5 | PR #38 merged (a0db98b); manual run 49122723566 on main started and succeeded, no owner PR closed. The hourly schedule (first run due at :17) is checked by the health task of the tracker bug, not by this state |
 | 2026-12-13 | EN FIX | Mauricio Quezada Ibáñez + Claude Opus 5.5 | reopened: no scheduled run 14:39–23:36 (also after a re-enable); close also on `workflow_run` of the CI (`fix/bug172-workflow-run`) |
+| 2026-12-14 | RESUELTO | Mauricio Quezada Ibáñez + Claude Opus 5.5 | PR #40 merged (f4bd100); the CI run of the merge triggered run 49330474979 (`workflow_run`), which succeeded. The schedule fired once, at 10:00 UTC, hours late: kept only as a fallback |
 
 ## BUG-173 — An archive PR cannot pass the prod-gate
 - **Priority:** medium
@@ -2708,3 +2709,38 @@ To be written with the fix: an archive PR resolves its change and its QA.
 |------|-------|------------------------|------|
 | 2026-12-13 | DIAGNOSTICADO | Mauricio Quezada Ibáñez + Claude Opus 5.5 | found merging PR #37; fix routed to Wave 1 |
 
+## BUG-52 — The prod-gate looked up an `az` PR without the organization the command named
+- **Priority:** medium
+- **Detected:** 2026-09-28 · **Component:** plugins/karvey/scripts/karvey_lib/guards.py (`prod_candidates`, `pr_info`)
+- **Change / origin:** field use in a product repository (an `az` PR into its integration branch), reported by the owner
+- **Tracker:** —
+- **Current state:** RESUELTO
+
+### Reproduction
+In a repository whose remote is `https://pat@dev.azure.com/<org>/<project>/_git/<repo>`, with no `az devops` default
+organization: `az repos pr update --id N --status completed --org https://dev.azure.com/<org>`.
+
+### Actual vs expected
+- Actual: the gate blocked with `cannot resolve the PR base (az exited 1: … no Azure DevOps remote was found)`, even
+  for a PR into the integration branch.
+- Expected: the lookup reaches the organization the command names, resolves the base and applies the gate's rule.
+
+### Root cause
+`pr_info` ran `az repos pr show --id N` without the command's options, so `az` fell back to remote auto-detection,
+which does not recognise a remote URL carrying a user.
+
+### Fix
+Fixed on `fix/bug53-az-pr-org` (PR #27, 2026-09-29), which never merged. The same fix reached `main` with BUG-141
+(a9cd831): `prod_candidates` keeps `--org`/`--organization` in `Candidate.org` and `pr_info` forwards it. PR #27 was
+closed as superseded on 2026-12-14; its regression test was ported to the current `Candidate` API.
+
+### Regression test
+`plugins/karvey/tests/unit/test_prod_gate_az_org.py` AzPrLookupKeepsTheOrganization (4 tests; red with the `org`
+dropped from the `az` candidate, green on main). Indexed in `plugins/karvey/tests/regression/test_incidents.py`.
+
+### State history
+| Date | State | By (human + AI model) | Note |
+|------|-------|------------------------|------|
+| 2026-09-28 | DETECTADO | Mauricio Quezada Ibáñez / Claude Opus 5.5 | blocked the completion of an `az` PR into an integration branch |
+| 2026-09-29 | DIAGNOSTICADO | Mauricio Quezada Ibáñez / Claude Opus 5.5 | root cause above; fix on PR #27 (not merged) |
+| 2026-12-14 | RESUELTO | Mauricio Quezada Ibáñez + Claude Opus 5.5 | fixed on main by BUG-141 (a9cd831); PR #27 closed as superseded; regression test ported |

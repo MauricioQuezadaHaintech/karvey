@@ -5,6 +5,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/) + human/AI trace
 ## [Unreleased]
 
 ### Fixed
+- BUG-52 — regression test for the `az repos pr update --org` lookup of the prod-gate (the fix itself reached main with BUG-141); PR #27 closed as superseded.
 - BUG-172 — external PRs are closed again: since 2026-12-02 GitHub blocks `pull_request_target` by default on public repositories, so `close-external-prs` now runs when the CI workflow completes on any PR (`workflow_run`) and hourly on a schedule as a fallback (the schedule alone never fired) (base-repo context, never a PR's code) and closes PRs whose author is not owner, member or collaborator; `actions/github-script` pinned to v9.0.0 by commit SHA. Tests keep every workflow off `pull_request_target` and every action pinned by SHA.
 
 > 👤 Human owner: Mauricio Quezada Ibáñez <mauricio.quezada@haintech.cl>
