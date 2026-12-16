@@ -17,10 +17,10 @@
 | TSK-13791 | normal | Archive team-adapters as a legacy record (D-57, PR #39) | done | |
 | TSK-13748 | normal | Pause wave3/mockup/living-docs | done | |
 | TSK-13747 | normal | Branch hygiene | done | main clone aligned with `origin/main`; PR #27 closed as superseded (BUG-52 fixed by BUG-141) |
-| TSK-13749 | high | Baseline benchmark | prepared | `~/Dev/karvey-benchmark` (tag `baseline-app`, local only); **the run needs the owner in the session** |
+| TSK-13749 | high | Baseline benchmark | done | run 2026-12-16 with a simulated owner (D-58); `docs/spec/benchmark/baseline.md` |
 
 ## Waiting on the owner
-- **Run the benchmark baseline** (TSK-13749) together: questions and approvals are part of what is measured. Wave 1 waits on it.
+- **Wave 1 Qué+Cómo** (3.14.0): to be presented — BUG-173 first (the baseline lost 42 % of its exchanges to it), then cut hand-off approvals.
 - **First-time contributors' PRs (QA-26):** close by hand (A, recommended) or allow `pull_request_target` for that workflow only (B).
 
 ## Next (Wave 1, backlog)
