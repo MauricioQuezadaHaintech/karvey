@@ -4,7 +4,7 @@ Project-wide view of every `BUG-NN` (`plugins/karvey/skills/karvey/rules/inciden
 project has a single repo, so every incident lives in `docs/bugs_dev_testing.md` (repo `karvey`). Update
 the state here on every transition recorded there.
 
-Last updated: 2026-12-13 (Karvey 14, Wave 0: 3.13.5 with BUG-169..171 RESUELTO; BUG-172 reopened, EN FIX on `fix/bug172-workflow-run`; BUG-173 DIAGNOSTICADO; four changes archived)
+Last updated: 2026-12-21 (Karvey 14, Wave 1: BUG-174 DETECTADO from the QA of PR #42; BUG-173 EN FIX — the prod-gate's docs-only lane, with its regression test; Wave 0 closed with 3.13.5, BUG-52 and BUG-172 RESUELTO)
 
 | BUG | Repo | Priority | Title | Change / finding | Current state | Regression test | Fix planned in |
 |-----|------|----------|-------|------------------|---------------|-----------------|----------------|
@@ -59,6 +59,7 @@ Last updated: 2026-12-13 (Karvey 14, Wave 0: 3.13.5 with BUG-169..171 RESUELTO; 
 | BUG-49 | karvey | low | `reopen` superseded the ledger prod approval after writing spec.json | wave1-hardening / F-94 | RESUELTO | plugins/karvey/tests/unit/test_state_approve.py (indexed in plugins/karvey/tests/regression/test_incidents.py) | wave1-hardening (done on feature/wave1-hardening, ships in 3.12.0) |
 | BUG-50 | karvey | high | prod-gate push parser missed `refs/*` wildcards, `-o` clusters, abbreviated long options and remote names with a slash | wave1-hardening / F-95 | RESUELTO | plugins/karvey/tests/hooks/tables/prod-gate.json pg6-13..17 (indexed in plugins/karvey/tests/regression/test_incidents.py) | wave1-hardening (done on feature/wave1-hardening, ships in 3.12.0) |
 | BUG-51 | karvey | high | prod-gate trusted `--dry-run` cancelled by `--no-dry-run` and ignored `--repo` | wave1-hardening / F-96 | RESUELTO | plugins/karvey/tests/hooks/tables/prod-gate.json pg6-18..20 (indexed in plugins/karvey/tests/regression/test_incidents.py) | wave1-hardening (done on feature/wave1-hardening, ships in 3.12.0) |
+| BUG-52 | karvey | medium | The prod-gate looked up an `az` PR without the organization the command named | field report | RESUELTO | plugins/karvey/tests/unit/test_prod_gate_az_org.py (indexed in plugins/karvey/tests/regression/test_incidents.py) | fixed by BUG-141 (a9cd831); PR #27 superseded |
 | BUG-138 | karvey | high | The prod approval was recorded for the active change, not the change the phrase named | prod-gate-scope / F-01 | RESUELTO | plugins/karvey/tests/ approval.json ap-hf-02/03/05/06; test_approval_scope.py (indexed in plugins/karvey/tests/regression/test_incidents.py) | prod-gate-scope (hotfix 3.12.1) |
 | BUG-139 | karvey | low | protect-paths blocked read-only listings of the state paths (BL-64) | prod-gate-scope / F-04 | RESUELTO | plugins/karvey/tests/ protect-paths.json pp-hf-01..03 (indexed in plugins/karvey/tests/regression/test_incidents.py) | prod-gate-scope (hotfix 3.12.1) |
 | BUG-140 | karvey | high | The session hook injected another agent's profile, including a sensitive handoff | prod-gate-scope / F-05 | RESUELTO | plugins/karvey/tests/ session.json ss-hf-01..06; test_session_profile.py (indexed in plugins/karvey/tests/regression/test_incidents.py) | prod-gate-scope (hotfix 3.12.1) |
@@ -93,17 +94,18 @@ Last updated: 2026-12-13 (Karvey 14, Wave 0: 3.13.5 with BUG-169..171 RESUELTO; 
 | BUG-169 | karvey | high | A functional re-run of the guard tables failed main on the 1 s speed limit | field report (CI of main, TSK-13744) | RESUELTO | plugins/karvey/tests/unit/test_tables_time_limit.py (indexed in plugins/karvey/tests/regression/test_incidents.py) | hotfix/3.13.5 |
 | BUG-170 | karvey | high | A session opened before a plugin update could not approve a release proposal (forged or corrupt) | field report | RESUELTO | plugins/karvey/tests/unit/test_release_proposal.py (indexed in plugins/karvey/tests/regression/test_incidents.py) | hotfix/3.13.5 (from PR #34) |
 | BUG-171 | karvey | high | The CI tests job could not install python 3.9 on ubuntu-latest (26.04) | field report (CI of PR #35) | RESUELTO | plugins/karvey/tests/unit/test_ci_workflow.py (indexed in plugins/karvey/tests/regression/test_incidents.py) | hotfix/3.13.5 |
-| BUG-172 | karvey | medium | The workflow that closes external PRs stopped starting (GitHub blocks pull_request_target by default since 2026-12-02) | field report (CI of PR #35) | EN FIX | plugins/karvey/tests/unit/test_ci_workflow.py (indexed in plugins/karvey/tests/regression/test_incidents.py) | fix/bug172-close-external-prs-schedule |
-| BUG-173 | karvey | medium | An archive PR cannot pass the prod-gate (archived folder unknown to the gate and to qa-pass) | field report (PR #37) | DIAGNOSTICADO | to be written with the fix | — |
+| BUG-172 | karvey | medium | The workflow that closes external PRs stopped starting (GitHub blocks pull_request_target by default since 2026-12-02) | field report (CI of PR #35) | RESUELTO | plugins/karvey/tests/unit/test_ci_workflow.py (indexed in plugins/karvey/tests/regression/test_incidents.py) | PR #38 + PR #40 (workflow_run) |
+| BUG-173 | karvey | medium | An archive PR cannot pass the prod-gate (archived folder unknown to the gate and to qa-pass) | field report (PR #37) | EN FIX | `test_prodgate_docs_lane.py` | — |
+| BUG-174 | karvey | medium | The shell parser does not see some ways of running gh pr merge (`env -S`, a shell on stdin, a function's `"$@"`, `$var` as the command) | QA round 7 of PR #42 | DETECTADO | — | Wave 1 |
 
 ## Summary by state
 
 | State | Count | BUGs |
 |-------|-------|------|
-| DETECTADO | 0 | — |
-| DIAGNOSTICADO | 1 | BUG-173 |
-| EN FIX | 1 | BUG-172 |
-| RESUELTO | 85 | BUG-01 .. BUG-51, BUG-138 .. BUG-171 |
+| DETECTADO | 1 | BUG-174 |
+| DIAGNOSTICADO | 0 | — |
+| EN FIX | 1 | BUG-173 |
+| RESUELTO | 87 | BUG-01 .. BUG-52, BUG-138 .. BUG-172 |
 | REABIERTO | 0 | — |
 
-Next number: **BUG-174** (BUG-52 .. BUG-137 are held by other branches; check every branch before adding one).
+Next number: **BUG-175** (BUG-53 .. BUG-137 are held by other branches; check every branch before adding one).

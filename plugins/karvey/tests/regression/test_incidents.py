@@ -1,4 +1,4 @@
-"""Regression index BUG-05..BUG-51, BUG-138..BUG-172 (architecture §6.4, REQ-W1-107, E1.F14.T3).
+"""Regression index BUG-05..BUG-51, BUG-138..BUG-173 (architecture §6.4, REQ-W1-107, E1.F14.T3).
 
 Each incident names the check that proves its fix. This file does not re-run those checks' own suites (CI
 runs them: the unit suite, the guard tables, test-hooks.sh and the node page tests). It fails when:
@@ -440,6 +440,11 @@ INDEX = {
     "BUG-170": [  # field report: a session on older hooks approves a proposal written by the installed version
         ("unit", "test_release_proposal.py", "Security.test_a_session_on_older_hooks_accepts_the_proposal"),
     ],
+    "BUG-52": [  # field report: the az PR lookup lost the command's --org (fixed on main by BUG-141)
+        ("unit", "test_prod_gate_az_org.py", "AzPrLookupKeepsTheOrganization.test_prod_candidates_carries_the_org"),
+        ("unit", "test_prod_gate_az_org.py", "AzPrLookupKeepsTheOrganization.test_org_is_forwarded"),
+        ("unit", "test_prod_gate_az_org.py", "AzPrLookupKeepsTheOrganization.test_organization_long_form_is_forwarded"),
+    ],
     "BUG-171": [  # field report: the CI tests job could not install python 3.9 on ubuntu-latest (26.04)
         ("unit", "test_ci_workflow.py", "MinimumPython.test_linux_runs_on_a_pinned_image_that_has_it"),
     ],
@@ -448,6 +453,39 @@ INDEX = {
         ("unit", "test_ci_workflow.py", "NoPullRequestTarget.test_external_prs_are_closed_on_a_schedule"),
         ("unit", "test_ci_workflow.py", "NoPullRequestTarget.test_a_pr_is_commented_once_and_one_failure_does_not_stop_the_rest"),
         ("unit", "test_ci_workflow.py", "PinnedActions.test_every_uses_is_a_full_sha"),
+    ],
+    "BUG-173": [  # field report: an archive or other docs-only PR could not pass the prod-gate
+        ("unit", "test_prodgate_docs_lane.py", "DocsOnlyLane.test_the_archive_pr_passes_without_a_production_approval"),
+        ("unit", "test_prodgate_docs_lane.py", "DocsOnlyLane.test_a_docs_only_pr_with_no_change_passes"),
+        ("unit", "test_prodgate_docs_lane.py", "DocsOnlyLane.test_code_in_the_archive_pr_keeps_the_normal_gate"),
+        ("unit", "test_prodgate_docs_lane.py", "DocsOnlyLane.test_project_json_is_configuration_not_documentation"),
+        ("unit", "test_prodgate_docs_lane.py", "DocsOnlyLane.test_a_moved_local_origin_ref_does_not_hide_a_code_commit"),
+        ("unit", "test_prodgate_docs_lane.py", "DocsOnlyLane.test_an_unbound_merge_is_told_to_bind_the_commit"),
+        ("unit", "test_prodgate_docs_lane.py", "DocsOnlyLane.test_a_symlink_under_docs_is_not_documentation"),
+        ("unit", "test_prodgate_docs_lane.py", "DocsOnlyLane.test_a_criss_cross_history_does_not_roll_production_back"),
+        ("unit", "test_prodgate_docs_lane.py", "DocsOnlyLane.test_an_evil_merge_cannot_carry_code_through_a_rebase_merge"),
+        ("unit", "test_prodgate_docs_lane.py", "DocsOnlyLane.test_an_unreadable_project_json_at_the_base_switches_the_lane_off"),
+        ("unit", "test_prodgate_docs_lane.py", "DocsOnlyLane.test_nested_and_local_agent_files_are_not_documentation"),
+        ("unit", "test_prodgate_docs_lane.py", "DocsOnlyLane.test_an_executable_file_in_a_change_folder_is_not_documentation"),
+        ("unit", "test_prodgate_docs_lane.py", "DocsOnlyLane.test_a_replace_ref_cannot_hide_a_merge_commit"),
+        ("unit", "test_prodgate_docs_lane.py", "DocsOnlyLane.test_a_submodule_is_never_documentation_whatever_the_local_config"),
+        ("unit", "test_prodgate_docs_lane.py", "DocsOnlyLane.test_agent_context_files_and_dot_folders_are_not_documentation"),
+        ("unit", "test_prodgate_docs_lane.py", "DocsOnlyLane.test_the_clone_must_agree_with_the_host_file_list"),
+        ("unit", "test_prodgate_docs_lane.py", "DocsOnlyLane.test_the_archive_pr_passes_with_renames_listed_like_github"),
+        ("unit", "test_prodgate_docs_lane.py", "DocsOnlyLane.test_another_repo_named_in_the_command_takes_no_lane"),
+        ("unit", "test_prodgate_docs_lane.py", "DocsOnlyLane.test_admin_merge_takes_no_lane"),
+        ("unit", "test_prodgate_docs_lane.py", "DocsOnlyLane.test_admin_in_any_spelling_takes_no_lane"),
+        ("unit", "test_prodgate_docs_lane.py", "DocsOnlyLane.test_a_call_that_builds_the_environment_takes_no_lane"),
+        ("unit", "test_prodgate_docs_lane.py", "GhMergeArgs.test_a_subject_that_looks_like_a_repo_is_a_subject"),
+        ("unit", "test_prodgate_docs_lane.py", "GhMergeArgs.test_combined_short_flags_carry_the_repo"),
+        ("unit", "test_prodgate_docs_lane.py", "GhMergeArgs.test_a_repeated_repo_or_binding_fails_closed"),
+        ("unit", "test_prodgate_docs_lane.py", "DocsOnlyLane.test_gh_repo_on_the_command_is_the_repo_the_gate_reads"),
+        ("unit", "test_prodgate_docs_lane.py", "DocsOnlyLane.test_a_call_that_steers_gh_is_blocked_even_off_the_lane"),
+        ("unit", "test_prodgate_docs_lane.py", "DocsOnlyLane.test_the_lane_needs_gh_pr_merge_alone"),
+        ("unit", "test_prodgate_docs_lane.py", "DocsOnlyLane.test_more_ways_to_steer_gh_are_blocked"),
+        ("unit", "test_prodgate_docs_lane.py", "DocsOnlyLane.test_common_prefixes_are_not_blocked"),
+        ("unit", "test_prodgate_docs_lane.py", "QaPassOnAnArchivedChange.test_the_review_under_the_archived_folder_is_recorded"),
+        ("unit", "test_prodgate_docs_lane.py", "QaPassOnAnArchivedChange.test_another_id_ending_the_same_way_is_not_that_change"),
     ],
 }
 AUTOMATED = {"lint", "table", "unit", "node", "hooks"}

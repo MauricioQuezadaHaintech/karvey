@@ -1410,12 +1410,12 @@ _STATE_MOD = None
 class Candidate:
     """A production-merge candidate: the command, the repo it acts on and how to find its base."""
 
-    __slots__ = ("kind", "seg", "dir", "selector", "repo_arg", "dst", "src", "target", "fail", "deferred", "bound",
+    __slots__ = ("kind", "seg", "dir", "selector", "repo_arg", "dst", "src", "target", "fail", "deferred", "bound", "admin",
                  "repo_name", "org", "rest", "info")
 
     def __init__(self, kind, seg, **kw):
         self.kind, self.seg = kind, seg
-        for k in ("dir", "selector", "repo_arg", "dst", "src", "target", "fail", "deferred", "bound", "repo_name",
+        for k in ("dir", "selector", "repo_arg", "dst", "src", "target", "fail", "deferred", "bound", "admin", "repo_name",
                   "org", "rest", "info"):
             setattr(self, k, kw.get(k))
 
@@ -1487,17 +1487,99 @@ def _gh_write_method(a):
                "--input=")) for x in a)
 
 
+_GH_MERGE_VALUE = {"A": "author-email", "b": "body", "F": "body-file", "t": "subject", "R": "repo"}
+_GH_MERGE_VALUE_LONG = frozenset(_GH_MERGE_VALUE.values()) | {"match-head-commit"}
+_GH_MERGE_BOOL = {"d": "delete-branch", "m": "merge", "r": "rebase", "s": "squash", "h": "help"}
+_GH_MERGE_BOOL_LONG = frozenset(_GH_MERGE_BOOL.values()) | {"admin", "auto", "disable-auto"}
+
+
+def gh_merge_args(args):
+    """BUG-173 (QA5): the arguments of ``gh pr merge`` read as gh (pflag) reads them — values of flags that take one
+    are skipped, combined short flags (``-dR x``, ``-dRx``) are expanded, ``--flag=value`` and ``--bool=false`` are
+    understood. ``fail`` is set (fail closed) for an unknown flag, a missing value, or ``-R``/``--repo`` or
+    ``--match-head-commit`` given more than once, so the gate never checks one PR while gh merges another."""
+    out = {"pos": [], "repo": None, "bound": None, "admin": False, "auto": False, "help": False, "fail": None}
+    seen = {"repo": [], "match-head-commit": []}
+    i, n = 0, len(args)
+
+    def boolean(name, val):
+        on = val is None or val.lower() not in ("false", "0", "f")
+        if name in ("admin", "auto", "help"):
+            out[name] = out[name] or on
+
+    while i < n and not out["fail"]:
+        a = args[i]
+        if a == "--":
+            out["pos"].extend(args[i + 1:])
+            break
+        if a.startswith("--"):
+            name, eq, val = a[2:].partition("=")
+            if name in _GH_MERGE_VALUE_LONG:
+                if not eq:
+                    if i + 1 >= n:
+                        out["fail"] = "--%s without a value" % name
+                        break
+                    i += 1
+                    val = args[i]
+                if name in seen:
+                    seen[name].append(val)
+            elif name in _GH_MERGE_BOOL_LONG:
+                boolean(name, val if eq else None)
+            else:
+                out["fail"] = "unknown option --%s" % name
+        elif a.startswith("-") and len(a) > 1:
+            j = 1
+            while j < len(a):
+                ch = a[j]
+                if ch in _GH_MERGE_VALUE:
+                    val = a[j + 1:]
+                    if val.startswith("="):
+                        val = val[1:]
+                    if not val:
+                        if i + 1 >= n:
+                            out["fail"] = "-%s without a value" % ch
+                            break
+                        i += 1
+                        val = args[i]
+                    if _GH_MERGE_VALUE[ch] in seen:
+                        seen[_GH_MERGE_VALUE[ch]].append(val)
+                    break
+                if ch in _GH_MERGE_BOOL:
+                    if a[j + 1:j + 2] == "=":  # -d=false: a value for this boolean ends the word
+                        boolean(_GH_MERGE_BOOL[ch], a[j + 2:])
+                        break
+                    boolean(_GH_MERGE_BOOL[ch], None)
+                    j += 1
+                    continue
+                out["fail"] = "unknown option -%s" % ch
+                break
+        else:
+            out["pos"].append(a)
+        i += 1
+    for name, key in (("repo", "repo"), ("match-head-commit", "bound")):
+        if len(seen[name]) > 1:
+            out["fail"] = out["fail"] or "--%s given more than once" % name
+        elif seen[name]:
+            out[key] = seen[name][0]
+    if len(out["pos"]) > 1:
+        out["fail"] = out["fail"] or "more than one PR named"
+    return out
+
+
 def _gh_candidate(seg, a, env, depth=0):
     """The candidate of one ``gh`` invocation with arguments ``a`` (aliases expanded once), or None."""
     if a[:2] == ["pr", "merge"]:
-        rest = a[2:]
-        pos = _positional(rest, {"-R", "--repo", "-t", "--subject", "-b", "--body", "-F", "--body-file",
-                                 "--match-head-commit", "-A", "--author-email"})
-        sel = pos[0] if pos else None
-        repo_arg = _opt(rest, "-R", "--repo")
+        p = gh_merge_args(a[2:])  # BUG-173 QA5: gh's own rules, not a first-match scan
+        if p["help"] and not p["fail"]:
+            return None  # gh only prints the help
+        if p["fail"]:
+            return Candidate("gh", seg, dir=seg.cwd, fail="the gh pr merge arguments cannot be read safely (%s); "
+                                                         "write each option on its own" % p["fail"])
+        sel = p["pos"][0] if p["pos"] else None
+        repo_arg = p["repo"]
         return Candidate("gh", seg, dir=seg.cwd, selector=sel, repo_arg=repo_arg,
                          repo_name=repo_arg or _url_repo(sel),  # BUG-141: the PR's own repo
-                         deferred="--auto" in rest, bound=_opt(rest, "--match-head-commit"))  # BUG-48
+                         deferred=p["auto"], bound=p["bound"], admin=p["admin"])  # BUG-48
     if a[:1] == ["api"]:
         joined = " ".join(a[1:])
         m = _PULL_MERGE.search(joined)
@@ -1591,6 +1673,53 @@ def implicit_push_dests(ctx, t, head):
     return [], "a push destination that cannot be resolved (%s)" % up
 
 
+# BUG-173 (QA6): what makes gh act on another repo or host than the one the gate's own gh reads
+# (GH_TOKEN and the like change the credential, not the target; GH_REPO is read as the repo instead)
+_GH_STEER = re.compile(r"^(?:GH_HOST|GH_REPO|GH_CONFIG_DIR|GH_ENTERPRISE_.*|GIT_DIR|GIT_WORK_TREE|GIT_COMMON_DIR|"
+                       r"GIT_CONFIG.*|GIT_CEILING_DIRECTORIES|GIT_EXEC_PATH|XDG_CONFIG_HOME|HOME|PATH)$")
+# commands that can run text as shell or set a variable whose name the parser cannot see (QA7)
+_ENV_OPAQUE = frozenset({"source", ".", "eval", "alias", "trap", "read", "mapfile", "readarray", "getopts", "enable",
+                         "hash", "builtin"})
+_ENV_DECLARE = frozenset({"export", "declare", "typeset", "local", "readonly", "unset"})
+
+
+def _gh_env_steered(ctx, seg):
+    """Why a ``gh pr merge`` cannot be tied to the PR the gate reads, or None. Parsed words (quotes removed), not text:
+    a sensitive assignment on the command itself (``GH_REPO`` is read as the repo instead), or any other command in
+    the call that changes the shell's environment or directory (``export``, ``source``, ``eval``…), including inside a
+    function body."""
+    bad = sorted(k for k in seg.assignments if _GH_STEER.match(k) and k != "GH_REPO")
+    if bad:
+        return "the call sets %s for gh, so the PR it merges cannot be verified; run gh pr merge without it" % ", ".join(bad)
+    how = "; run gh pr merge on its own"
+    for other in ctx.parsed.segments:
+        if other is seg:
+            continue
+        name = other.argv0
+        steered = sorted(k for k in other.assignments if _GH_STEER.match(k))
+        if steered:  # a bare assignment (HOME=/x; gh …) or one on another command of the call
+            return "the call sets %s next to gh pr merge%s" % (", ".join(steered), how)
+        if name in _ENV_OPAQUE or (name == "printf" and "-v" in other.argv):
+            return "the call runs %s next to gh pr merge, which can change the environment gh runs with%s" % (name, how)
+        if name in _ENV_DECLARE:
+            names = [w.split("=", 1)[0] for w in other.argv[1:] if not w.startswith("-")]
+            if not names or any(not re.match(r"^[A-Za-z_][A-Za-z0-9_]*$", n) or _GH_STEER.match(n) for n in names):
+                return "the call runs %s %s next to gh pr merge%s" % (name, " ".join(other.argv[1:3]), how)
+        if name == "set" and ("allexport" in other.argv[1:] or any(
+                w[:1] == "-" and w[1:2] != "-" and "a" in w[1:] for w in other.argv[1:])):
+            return "the call runs set %s (every variable exported) next to gh pr merge%s" % (
+                " ".join(other.argv[1:]), how)
+    return None
+
+
+def _lane_single_command(ctx, c):
+    """QA7: the docs-only lane only for a call that is ``gh pr merge`` alone — no other command (a file write could
+    change the remote gh resolves), no wrapper and no assignment other than a credential."""
+    segs = list(ctx.parsed.segments)
+    return (len(segs) == 1 and segs[0] is c.seg and not c.seg.wrappers
+            and all(k in ("GH_TOKEN", "GITHUB_TOKEN") for k in c.seg.assignments))
+
+
 def prod_candidates(ctx):
     """Every production-merge candidate segment of the command (§3.4)."""
     out = []
@@ -1607,6 +1736,12 @@ def prod_candidates(ctx):
             continue
         if seg.argv0 == "gh":
             c = _gh_candidate(seg, a, ctx.env)
+            if c is not None and c.kind == "gh" and not c.fail:
+                why = _gh_env_steered(ctx, seg)
+                if why:  # BUG-173 QA6: gh would act on another repo or host than the one the gate reads
+                    c = Candidate("gh", seg, dir=seg.cwd, fail=why)
+                elif seg.assignments.get("GH_REPO") and not c.repo_arg:
+                    c.repo_arg = c.repo_name = seg.assignments["GH_REPO"]  # gh reads it when -R is absent
             if c is not None:
                 out.append(c)
         elif seg.argv0 == "az" and a[:3] == ["repos", "pr", "update"]:
@@ -1703,10 +1838,13 @@ def pr_info(c, cwd, budget):
     if c.kind == "gh":
         argv = ["gh", "pr", "view"] + ([c.selector] if c.selector else []) + \
                (["-R", c.repo_arg] if c.repo_arg else []) + \
-            ["--json", "baseRefName,headRefName,headRefOid,title,number,url"]
+            ["--json", "baseRefName,baseRefOid,headRefName,headRefOid,title,number,url,files"]
         data, err = _run_cli(argv, cwd, budget)
         keys = ("baseRefName", "headRefName", "title")
         sha = (data or {}).get("headRefOid")
+        base_sha = (data or {}).get("baseRefOid")
+        fl = (data or {}).get("files")  # BUG-173: what the host merges
+        files = [f.get("path") for f in fl if isinstance(f, dict)] if isinstance(fl, list) else None
     elif c.kind == "az":
         if not c.selector:
             return None, "az repos pr update without --id"
@@ -1715,12 +1853,18 @@ def pr_info(c, cwd, budget):
         keys = ("targetRefName", "sourceRefName", "title")
         lm = (data or {}).get("lastMergeSourceCommit")
         sha = lm.get("commitId") if isinstance(lm, dict) else None
+        lt = (data or {}).get("lastMergeTargetCommit")
+        base_sha = lt.get("commitId") if isinstance(lt, dict) else None
+        files = None
     else:
         argv = ["glab", "mr", "view"] + ([c.selector] if c.selector else []) + \
                (["-R", c.repo_arg] if c.repo_arg else []) + ["--output", "json"]
         data, err = _run_cli(argv, cwd, budget)
         keys = ("target_branch", "source_branch", "title")
         sha = (data or {}).get("sha")
+        dr = (data or {}).get("diff_refs")
+        base_sha = dr.get("start_sha") if isinstance(dr, dict) else None
+        files = None
         if isinstance(data, dict) and isinstance(data.get("web_url"), str):
             data["url"] = data["web_url"]
     if err:
@@ -1736,7 +1880,9 @@ def pr_info(c, cwd, budget):
     return {"base": _strip_heads(base.replace("refs/heads/", "")),
             "head": _strip_heads(head.replace("refs/heads/", "")) if isinstance(head, str) else None,
             "title": title if isinstance(title, str) else "", "url": url,
-            "sha": sha.lower() if isinstance(sha, str) and _SHA.match(sha.lower()) else None}, None
+            "sha": sha.lower() if isinstance(sha, str) and _SHA.match(sha.lower()) else None,
+            "base_sha": base_sha.lower() if isinstance(base_sha, str) and _SHA.match(base_sha.lower()) else None,
+            "files": files if files and all(isinstance(f, str) for f in files) else None}, None
 
 
 _SHA = re.compile(r"^[0-9a-f]{40}([0-9a-f]{24})?$")
@@ -1812,6 +1958,125 @@ def released_change(root, head, title, prefix):
     if cid is None and len(deploying) == 1:
         cid = deploying[0]
     return cid, [d for d in deploying if d != cid]
+
+
+# BUG-173 (QA rounds 1-3): what the docs-only lane lets into production with no approval. Prose only: Markdown under
+# docs/; a change's records under docs/spec/changes/ (the archive moves them): Markdown, spec.json, IMPLEMENTED, static
+# mockups (html, css, raster images); and a root *.md. Never project.json or any other setting the guards read, nothing
+# executable, no dot-folder (a nested .claude/ is loaded by the agent), and no file the agent loads as instructions:
+# agent instruction files at any depth, and the profile's manifest and checklist (the session hook injects them as
+# rules). The handoff and board are the agent's own notes, read from the working copy: they stay prose. Root files
+# only from an allowlist (QA4: other tools read WARP.md, CRUSH.md and the like as instructions).
+_LANE_FILE = re.compile(r"docs/(?:[^/]+/)*[^/]+\.md"
+                        r"|docs/spec/changes/(?:[^/]+/)*(?:spec\.json|IMPLEMENTED|[^/]+\.(?:html|css|png|jpe?g|webp|gif))"
+                        r"|(?i:README|CHANGELOG|LICENSE|NOTICE|CONTRIBUTING|SECURITY|CODE_OF_CONDUCT|TRADEMARK)\.md")
+_LANE_AGENT_FILE = re.compile(r"(?i)(?:claude(?:\.local)?|agents?|gemini|manifest(?:-compact)?|checklist)\.md")
+_LANE_MODES = ("100644", "000000")  # a regular non-executable file, or a deletion
+_SHA40 = re.compile(r"^[0-9a-f]{40}$")
+
+
+def _lane_file_ok(path):
+    if not isinstance(path, str) or any(ord(ch) < 32 or ord(ch) == 127 for ch in path):
+        return False
+    if not _LANE_FILE.fullmatch(path) or any(seg.startswith(".") for seg in path.split("/")):
+        return False
+    return not _LANE_AGENT_FILE.fullmatch(path.rsplit("/", 1)[-1])
+
+
+def _lane_git(root, args, deadline):
+    """``(rc, stdout bytes)`` of a git call the agent's local settings cannot steer (QA round 3): no system or global
+    config, no replace refs, no grafts, submodules never ignored; bounded by the hook's deadline (fails closed)."""
+    left = deadline - time.monotonic()
+    if left <= 0.2:
+        return 124, b""
+    env = dict(os.environ, GIT_CONFIG_NOSYSTEM="1", GIT_CONFIG_GLOBAL=os.devnull, GIT_NO_REPLACE_OBJECTS="1",
+               GIT_GRAFT_FILE=os.devnull)
+    for k in ("GIT_DIR", "GIT_WORK_TREE", "GIT_OBJECT_DIRECTORY", "GIT_ALTERNATE_OBJECT_DIRECTORIES",
+              "GIT_CONFIG_PARAMETERS", "GIT_CONFIG_COUNT", "GIT_REPLACE_REF_BASE", "GIT_COMMON_DIR"):
+        env.pop(k, None)
+    try:
+        cp = subprocess.run(["git", "--no-replace-objects", "-c", "diff.ignoreSubmodules=none",
+                             "-c", "core.commitGraph=false"] + list(args),
+                            cwd=str(root), stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, env=env,
+                            timeout=min(pj.GIT_TIMEOUT_S, left), check=False)
+    except (OSError, subprocess.TimeoutExpired):
+        return 124, b""
+    return cp.returncode, cp.stdout
+
+
+def docs_only_lane(root, info, released, deadline):
+    """BUG-173: the docs-only lane (``multi-agent.md`` §8). Returns ``(verdict, files)``: ``docs`` (pass), ``rebase``
+    (every file is prose but the history is not linear: actionable), or None (the normal gate applies).
+
+    - The file list comes from the host (``gh pr view --json files``): what the host merges, not what the clone says.
+    - The clone must agree, with git steered by nothing local (``_lane_git``): the same files, each a regular file
+      (no gitlink, symlink or executable bit), and a linear history from the host's base commit (one merge base, no
+      merge commit) so a merge, a squash and a rebase all land exactly those files.
+    - Any doubt (no host list, a commit missing here, a shallow clone, a timeout) gives None."""
+    host = info.get("files") if isinstance(info, dict) else None
+    base_sha = info.get("base_sha") if isinstance(info, dict) else None
+    if not (isinstance(host, list) and host and all(_lane_file_ok(f) for f in host)):
+        return None, None
+    if not (isinstance(released, str) and _SHA40.match(released) and isinstance(base_sha, str)
+            and _SHA40.match(base_sha)):
+        return None, None
+    rc, out = _lane_git(root, ["rev-parse", "--is-shallow-repository"], deadline)
+    if rc != 0 or out.strip() != b"false":
+        return None, None
+    rc, out = _lane_git(root, ["merge-base", "--all", base_sha, released], deadline)
+    bases = out.split() if rc == 0 else []
+    rc2, merges = _lane_git(root, ["rev-list", "--merges", "%s..%s" % (base_sha, released)], deadline)
+    if rc != 0 or rc2 != 0:
+        return None, None
+    if len(bases) != 1 or merges.strip():
+        return "rebase", host
+    rc, out = _lane_git(root, ["diff-tree", "-r", "-z", "--raw", "--no-renames", "--no-abbrev",
+                               "--ignore-submodules=none", bases[0].decode("ascii", "replace"), released], deadline)
+    if rc != 0:
+        return None, None
+    parts = out.decode("utf-8", "replace").split("\0")
+    if parts and parts[-1] == "":
+        parts.pop()
+    if len(parts) % 2:
+        return None, None
+    files, dst_modes = [], []
+    for meta, path in zip(parts[0::2], parts[1::2]):
+        fields = meta.lstrip(":").split()
+        if len(fields) < 2 or fields[0] not in _LANE_MODES or fields[1] not in _LANE_MODES or not _lane_file_ok(path):
+            return None, None
+        files.append(path)
+        dst_modes.append(fields[1])
+    # QA4: GitHub lists a rename by its new path only; the clone lists the deletion too. Every host path must be in
+    # the clone's list, and anything only the clone lists must be a deletion (already checked to be prose).
+    deleted = {p for p, m in zip(files, dst_modes) if m == "000000"}
+    if not files or not set(host) <= set(files) or any(f not in host and f not in deleted for f in files):
+        return None, None
+    return "docs", files
+
+
+def _lane_target_ok(ctx, c, root, info):
+    """QA4-QA6: the lane needs the PR the gate read to be the PR that is merged (``_gh_env_steered`` already refused
+    any call that steers gh's repo or environment), the host's URL answering to this clone, and no ``--admin`` in any
+    spelling (it skips the host's required reviews and checks)."""
+    if c.admin or not _lane_single_command(ctx, c):
+        return False
+    got = _host_repo(info.get("url") or "")
+    return bool(got) and clones.answers_to(str(root), got)
+
+
+def lane_switched_off(root, base_sha, deadline):
+    """QA: ``enforcement.docs_only_lane`` as committed at the host's base commit (not a local ref the agent can
+    move). Off when it is ``false`` and also when that ``project.json`` cannot be read (fail closed)."""
+    rc, out = _lane_git(root, ["show", "%s:%s" % (base_sha, "docs/spec/project.json")], deadline)
+    if rc != 0:
+        return True
+    try:
+        data = json.loads(out.decode("utf-8", "replace"))
+    except ValueError:
+        return True
+    if not isinstance(data, dict):
+        return True
+    return pj.enforcement_of(data).get("docs_only_lane") is False
 
 
 def _pg_block(change, missing, reason):
@@ -2111,6 +2376,24 @@ def _evaluate_candidate(ctx, c, deadline):
         return _pg_block(None, "sha", "cannot verify the production approval: another command in this call "
                                       "(%s) can move the commit it releases; run the release command on its own"
                          % moved)
+    verdict, lane = (None, None)
+    if c.kind == "gh" and info.get("files") and info.get("base_sha") and _lane_target_ok(ctx, c, root, info):
+        verdict, lane = docs_only_lane(root, info, released, deadline)  # BUG-173: only a host that lists the files
+        if verdict is not None and lane_switched_off(root, info["base_sha"], deadline):
+            verdict = None
+    if verdict == "rebase":  # QA round 3: every file is prose, but a merge commit hides what the host would land
+        return _pg_block(None, "history", "docs-only lane: every file is documentation, but the history from %s is not "
+                                          "linear (a merge commit or several merge bases); rebase the branch onto "
+                                          "origin/%s and push again" % (base, base))
+    if verdict == "docs":  # BUG-173: archive PRs and other docs-only PRs need no production approval (§8)
+        if (c.bound or "").strip().lower() != released:  # QA: the head must not move between this check and the merge
+            return _pg_block(None, "sha", "docs-only lane: bind the merge to the checked commit so nothing else can "
+                                          "land with it: gh pr merge ... --match-head-commit %s" % released)
+        return Decision.allow(stdout=["[karvey] prod-gate ALLOW docs-only lane into %s: %d file(s) of documentation; "
+                                      "no deploy, no production approval (BUG-173) commit=%s"
+                                      % (base, len(lane), released[:12])],
+                              record={"reason": "docs-only", "branch": base, "sha": released, "files": len(lane)},
+                              audit=True)
     cid, others = released_change(root, head, title, prefix)
     if cid is None and c.kind != "git-push":
         owned = _owner_release(ctx, c, root, head, title, prefix, released, base)

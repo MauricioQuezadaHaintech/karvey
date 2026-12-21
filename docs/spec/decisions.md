@@ -361,3 +361,25 @@ corrected, not annotated at the end.
   a `LEGACY.md` note. Its `spec.json` is left untouched: no approval, skip or phase is recorded after the fact. It
   shipped in 3.10.0–3.11.1 (D-08).
 
+## D-58 — The benchmark runs with a simulated owner
+
+- **Who / when:** Mauricio Quezada Ibáñez, 2026-12-16. **Answer, verbatim:** «si». It replied to the proposal to run the
+  baseline with a simulated owner, a second model under a fixed answering policy, because the owner would not be in
+  the session.
+- **What:** every benchmark run, the baseline included, is driven by `karvey-benchmark/harness/` (driver, fixed owner
+  policy, fixed reviewer list), so the runs are comparable. The owner's own time and friction are not measured; one
+  run with the owner present may later calibrate that gap.
+
+## D-59 — Wave 1 (3.14.0) Qué+Cómo approved, BUG-173 first
+
+- **Who / when:** Mauricio Quezada Ibáñez, 2026-12-21. **Answer, verbatim:** «avanza». It replied to the agent's
+  Wave 1 proposal of 2026-12-19.
+- **What:** Wave 1 runs in this order:
+  1. BUG-173, so archive and docs-only PRs can pass the prod-gate.
+  2. Cut the approvals that only hand off between phases (init, impl→test, test→QA, archive), inside the gates by role.
+  3. Merge wave2-structural with the plan's adjustments (grouped release, CHANGELOG from commits, PR checks template).
+  4. Fix the low QA findings of Wave 0 (TSK-13784).
+  5. Measure with the same benchmark harness.
+- **Goal:** the benchmark again, with no archive deadlock, fewer than 11 approvals and no drop in quality.
+- **Production:** only the Production gate goes back to the owner (D-56).
+- **Tracker:** sprint «Ola 1 · 3.14.0» (feature TSK-13736).

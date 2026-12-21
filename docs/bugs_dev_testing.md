@@ -2617,7 +2617,7 @@ that has it); red without the fix. Indexed in `plugins/karvey/tests/regression/t
 - **Detected:** 2026-12-13 (PR #35, run 49114533464) · **Component:** .github/workflows/close-external-prs.yml
 - **Change / origin:** field report — CI of PR #35; Karvey 14, Wave 0 (found while doing TSK-13743)
 - **Tracker:** TSK-13787
-- **Current state:** EN FIX (reopened: the schedule never fired; RESUELTO once a run triggered by the CI of a PR succeeds)
+- **Current state:** RESUELTO
 
 ### Reproduction
 Open a PR: `Close external PRs` (pull_request_target) ends in `startup_failure` with no job and no log; until
@@ -2670,13 +2670,14 @@ Both are indexed in `plugins/karvey/tests/regression/test_incidents.py`.
 | 2026-12-13 | EN FIX | Mauricio Quezada Ibáñez + Claude Opus 5.5 | PR #37 still `startup_failure`: real cause is GitHub's 2026-12-02 default policy; moved to a schedule |
 | 2026-12-13 | RESUELTO | Mauricio Quezada Ibáñez + Claude Opus 5.5 | PR #38 merged (a0db98b); manual run 49122723566 on main started and succeeded, no owner PR closed. The hourly schedule (first run due at :17) is checked by the health task of the tracker bug, not by this state |
 | 2026-12-13 | EN FIX | Mauricio Quezada Ibáñez + Claude Opus 5.5 | reopened: no scheduled run 14:39–23:36 (also after a re-enable); close also on `workflow_run` of the CI (`fix/bug172-workflow-run`) |
+| 2026-12-14 | RESUELTO | Mauricio Quezada Ibáñez + Claude Opus 5.5 | PR #40 merged (f4bd100); the CI run of the merge triggered run 49330474979 (`workflow_run`), which succeeded. The schedule fired once, at 10:00 UTC, hours late: kept only as a fallback |
 
 ## BUG-173 — An archive PR cannot pass the prod-gate
 - **Priority:** medium
 - **Detected:** 2026-12-13 (PR #37) · **Component:** prod-gate (`karvey_lib/guards.py` `released_change`), `karvey-state.py qa-pass`
 - **Change / origin:** field report — Karvey 14, Wave 0 (TSK-13746)
 - **Tracker:** TSK-13789
-- **Current state:** DIAGNOSTICADO
+- **Current state:** EN FIX
 
 ### Reproduction
 Archive a released change on `chore/archive-{id}` as `karvey-archive` says, open its PR and merge it.
@@ -2690,21 +2691,170 @@ Archive a released change on `chore/archive-{id}` as `karvey-archive` says, open
 - Expected: the archive lane (`karvey-archive` step 8, docs only, no deploy) is recognised, and its QA can be recorded.
 
 ### Root cause
-The prod-gate and `qa-pass` know only live change folders. The archive step moves the folder before its PR is
-merged, and the gate has no rule for the archive lane.
+The rules define a docs-only lane (`multi-agent.md` §8, `karvey-deploy` step 0, `karvey-archive` step 8): a PR that
+touches only documentation runs light CI, never deploys and needs no production approval. The prod-gate never
+implemented that lane. It always looked for the change being released:
+- from the `feature/<id>` head branch;
+- from a `[Deploy] <id>` title;
+- or from the only change in `deploying`.
+
+On `chore/archive-<id>` the folder has already moved under `archive/`, and a day-close PR names no change, so the
+gate blocked both. `qa-pass` had a second, smaller gap: it built the review folder from the live path only.
+
+The benchmark of 2026-12-16 reproduced it on a clean project: 8 approvals refused and 42 % of the exchanges spent
+after production.
 
 ### Fix
-To be decided in Wave 1. The likely shape has two parts:
-- the gate recognises `chore/archive-{id}` and the archived folder;
-- `qa-pass` accepts `docs/spec/changes/archive/<date>-<id>/qa/`.
+- **Docs-only lane in the prod-gate (`guards.docs_only_lane`), for GitHub PRs.** A PR into production passes with no
+  production approval when every file it brings is prose:
+  - Markdown under `docs/`;
+  - a change's records under `docs/spec/changes/` (Markdown, `spec.json`, `IMPLEMENTED`, static mockups);
+  - a root `README`, `CHANGELOG`, `LICENSE`, `NOTICE`, `CONTRIBUTING`, `SECURITY`, `CODE_OF_CONDUCT` or
+    `TRADEMARK` `.md`.
+- **Never documentation:**
+  - agent instruction files at any depth (`CLAUDE.md`, `CLAUDE.local.md`, `AGENT.md`, `AGENTS.md`, `GEMINI.md`);
+  - the profile files the session hook injects (`manifest.md`, `manifest-compact.md`, `checklist.md`);
+  - any dot-folder;
+  - `project.json` (it holds the gate's own off-switch) and any other setting;
+  - executable files, an executable bit, symlinks and gitlinks;
+  - paths with control characters.
+- **Where the truth comes from:**
+  - The host's file list (`gh pr view --json files`).
+  - The clone must agree with that list. The check uses plumbing (`diff-tree`) with no system or global config, no
+    replace refs, no grafts and submodules never ignored, and refuses a shallow clone.
+  - The history from the host's base commit must be linear: one merge base and no merge commit. When every file is
+    prose but the history is not linear, the gate says to rebase.
+  - The merge must be bound to the checked commit (`--match-head-commit`).
+  - The git calls share the hook's deadline and fail closed.
+- **Opt-out:** `enforcement.docs_only_lane: false` switches the lane off. It is read from `project.json` at the PR's
+  base commit; an unreadable file there also switches the lane off.
+- **`qa-pass` with an archived change:** it takes the review folder from the change's resolved folder. The archived
+  folder is matched by its exact `<date>-<id>` name.
+- **Independent QA, three rounds:**
+  - round 1: `project.json` passed as documentation; the diff trusted a local ref;
+  - round 2: criss-cross merge bases; an evil merge plus a rebase merge; the opt-out failed open; nested agent files;
+    the executable bit; control characters;
+  - round 3: replace refs fooled the local checks; local config hid a gitlink; profile files and `.claude/` folders
+    passed;
+  - round 4: no critical or high finding left. Fixed from it:
+    - archive renames, which GitHub lists by their new path only, never matched the clone's list, so the lane never
+      took a real archive PR;
+    - an attached `-R<repo>` and `GH_REPO`/`GH_HOST` made the gate read another PR;
+    - `--admin` passed;
+    - root files that other tools read as instructions passed (the root is now an allowlist);
+    - the commit-graph could still steer the cross-check;
+  - round 5: the attached `-R` reading from round 4 let a subject such as `-t -Rorg/x` stand in for the repo (high),
+    and combined short flags such as `-dR org/other` were never read (that gap was older than this change). Now
+    `gh pr merge` arguments are read the way gh reads them (`gh_merge_args`):
+    - values are skipped and combined flags expanded;
+    - `--flag=value` is understood;
+    - an unknown option, a missing value, or a repeated `-R` or binding fails closed;
+    - `_opt` is back as it was.
 
-Until then, the human merges the archive PR. PR #37 was merged by the owner.
+    The lane also refuses `--admin` in any spelling;
+  - round 6: the parser matches gh 2.101. It found an older gap in the whole gate, not only the lane:
+    `GH_REPO=org/prod gh pr merge 12`, or an `export` before it, made the gate read the local PR while gh merged
+    another repo's PR.
+    - `GH_REPO` on the command is now read as the repo, the way gh reads it.
+    - These on the command fail closed: `GH_HOST`, `GH_CONFIG_DIR`, `GH_ENTERPRISE_*`, `GIT_DIR`, `GIT_WORK_TREE`,
+      `GIT_CONFIG*`, `XDG_CONFIG_HOME` and `HOME`.
+    - So does any `export`, `declare`, `set`, `source`, `eval` or `alias` elsewhere in the call, function bodies
+      included.
+    - Parsed words are checked, not text, so quoting tricks do not hide them and words in a merge message no longer
+      knock a docs PR out of the lane.
+    - `gh pr merge --help` is not a merge, and `-d=false` is read;
+  - round 7: the docs-only lane now requires `gh pr merge` to be the only command of the call, with no wrapper
+    and no assignment other than a credential. Before this, a file write in the same call (`printf … >>
+    .git/config; gh pr merge …`) could change the remote gh resolves.
+    - These next to gh pr merge now fail closed: `trap`, `read`, `printf -v`, `mapfile`, a bare assignment of a
+      sensitive variable, `GIT_COMMON_DIR`, `PATH`, and `set -a`.
+    - `set -e`, `set -euo pipefail` and `export` of a harmless name are allowed again; round 6 had blocked them.
+    - Round 7 also found commands the shell parser never sees as a merge (`env -S '…'`, `bash <<< '…'`, a function
+      that runs `gh "$@"`, `$g pr merge`). That gap is older than this change and affects the whole gate, so it is
+      tracked as BUG-174.
+
+  All of them are closed and pinned by tests.
+- **Known limits:**
+  - Mockup html under `docs/` is published if the project serves `docs/` (GitHub Pages, MDX). Such a project
+    switches the lane off.
+  - `qa_covers` (D-55) keeps its broader docs set; it only covers QA, never the approval.
 
 ### Regression test
-To be written with the fix: an archive PR resolves its change and its QA.
+`plugins/karvey/tests/unit/test_prodgate_docs_lane.py`: 50 tests.
+- **Let through:** the archive PR, a docs-only PR with no change, board and handoff, a mockup in a change folder,
+  and a deferred merge bound to its commit.
+- **Kept under the normal gate, or told to rebase:** every bypass above, plus code, an unbound merge, an unknown head
+  commit, a host answer without the base commit or without the file list, a host list the clone disagrees with, and a
+  project that switched the lane off.
+- **`qa-pass`:** records a review under the archived folder, and refuses an id that only ends the same way.
 
 ### State history
 | Date | State | By (human + AI model) | Note |
 |------|-------|------------------------|------|
 | 2026-12-13 | DIAGNOSTICADO | Mauricio Quezada Ibáñez + Claude Opus 5.5 | found merging PR #37; fix routed to Wave 1 |
+| 2026-12-21 | EN FIX | Mauricio Quezada Ibáñez + Claude Opus 5.5 | docs-only lane in the prod-gate + `qa-pass` on archived folders; seven independent QA rounds found 14 bypasses (one older than the change, in the whole gate) and several minor issues, all fixed; regression test 50/50 (Wave 1, D-59); the parser gap found in round 7 is BUG-174 |
+
+## BUG-52 — The prod-gate looked up an `az` PR without the organization the command named
+- **Priority:** medium
+- **Detected:** 2026-09-28 · **Component:** plugins/karvey/scripts/karvey_lib/guards.py (`prod_candidates`, `pr_info`)
+- **Change / origin:** field use in a product repository (an `az` PR into its integration branch), reported by the owner
+- **Tracker:** —
+- **Current state:** RESUELTO
+
+### Reproduction
+In a repository whose remote is `https://pat@dev.azure.com/<org>/<project>/_git/<repo>`, with no `az devops` default
+organization: `az repos pr update --id N --status completed --org https://dev.azure.com/<org>`.
+
+### Actual vs expected
+- Actual: the gate blocked with `cannot resolve the PR base (az exited 1: … no Azure DevOps remote was found)`, even
+  for a PR into the integration branch.
+- Expected: the lookup reaches the organization the command names, resolves the base and applies the gate's rule.
+
+### Root cause
+`pr_info` ran `az repos pr show --id N` without the command's options, so `az` fell back to remote auto-detection,
+which does not recognise a remote URL carrying a user.
+
+### Fix
+Fixed on `fix/bug53-az-pr-org` (PR #27, 2026-09-29), which never merged. The same fix reached `main` with BUG-141
+(a9cd831): `prod_candidates` keeps `--org`/`--organization` in `Candidate.org` and `pr_info` forwards it. PR #27 was
+closed as superseded on 2026-12-14; its regression test was ported to the current `Candidate` API.
+
+### Regression test
+`plugins/karvey/tests/unit/test_prod_gate_az_org.py` AzPrLookupKeepsTheOrganization (4 tests; red with the `org`
+dropped from the `az` candidate, green on main). Indexed in `plugins/karvey/tests/regression/test_incidents.py`.
+
+### State history
+| Date | State | By (human + AI model) | Note |
+|------|-------|------------------------|------|
+| 2026-09-28 | DETECTADO | Mauricio Quezada Ibáñez / Claude Opus 5.5 | blocked the completion of an `az` PR into an integration branch |
+| 2026-09-29 | DIAGNOSTICADO | Mauricio Quezada Ibáñez / Claude Opus 5.5 | root cause above; fix on PR #27 (not merged) |
+| 2026-12-14 | RESUELTO | Mauricio Quezada Ibáñez + Claude Opus 5.5 | fixed on main by BUG-141 (a9cd831); PR #27 closed as superseded; regression test ported |
+
+## BUG-174 — The shell parser does not see some ways of running gh pr merge
+- **Priority:** medium
+- **Detected:** 2026-12-21 (seventh QA round of BUG-173, PR #42) · **Component:** plugins/karvey/scripts/karvey_lib/shellparse.py, guards.py (`prod_candidates`)
+- **Change / origin:** field report — independent QA of PR #42; Karvey 14, Wave 1
+- **Tracker:** see Tarien (Karvey 14)
+- **Current state:** DETECTADO
+
+### Reproduction
+In a Karvey clone with a PR whose base is production, each of these produces no prod-gate candidate, so the hook
+allows the call:
+- `env -S 'gh pr merge 12 --merge'` (and `-iS`, `--split-string=`);
+- `bash <<< 'gh pr merge 12 --merge'`, `bash -s <<< …`, `echo '…' | bash`;
+- `f(){ gh "$@"; }; f pr merge 12 --merge`;
+- `g=gh; $g pr merge 12 --merge`.
+
+### Actual vs expected
+- Actual: the merge runs with no production approval and no message.
+- Expected: the gate parses the command it will run, or fails closed when it cannot tell what will run.
+
+### Root cause
+To diagnose (`/karvey-investigate`). First reading: `env -S` is skipped as an option, not parsed as a command; a
+shell reading its script from stdin is not parsed; a function's `"$@"` and an unresolved `$var` as argv0 are not
+treated as unknown.
+
+### Fix
+Pending. Direction: parse the `-S` string, and fail closed for a shell with stdin input and no `-c`, for a function
+body that runs gh/git/az with `"$@"`, and for an argv0 the parser cannot resolve.
 

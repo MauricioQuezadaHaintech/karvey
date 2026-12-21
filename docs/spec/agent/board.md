@@ -4,16 +4,24 @@
 
 ## Open wave: Wave 0 · 3.13.5 (feature TSK-13735, sprint «Ola 0», 13–19 Dec)
 
-| tracker | priority | task | state (2026-12-13) | note |
+| tracker | priority | task | state (2026-12-14) | note |
 |---|---|---|---|---|
-| TSK-13741 | high | Organize Karvey 14 in the tracker + record D-56 | in progress | this session |
-| TSK-13744 | high | Bug: CI of `main` red, `pg-31-destructive` 1.03 s > 1.00 s on Python 3.9 | todo | BUG-NN to assign in `docs/bugs_dev_testing.md`; blocks TSK-13743 |
-| TSK-13742 | high | PR #34 (BUG-170): rebase, `[Unreleased]` owner line, QA `qa-pass`, merge, install | todo | PR opened by another session; tell it once taken |
-| TSK-13743 | high | Require CI checks on `main` (admins included) | todo | waits on TSK-13744 |
-| TSK-13746 | normal | Archive approval-by-name + project-upgrade; PRs #26 and #29 | todo | PR #27 is another session's: do not touch |
-| TSK-13747 | normal | Branch hygiene: worktrees hf2..hf5, project-upgrade; fb0cf9e off local `main` | todo | the main clone is used by another session |
-| TSK-13748 | normal | mockup-conformance: close the half-done merge on its branch; pause wave3/mockup/living-docs | todo | |
-| TSK-13749 | high | Baseline: `karvey-benchmark` repo, fixed test change, run on 3.13.4 | todo | Wave 1 waits on it |
-| TSK-13750 | high | Release 3.13.5 (QA, prod OK covered by the plan, merge, install verified) | todo | waits on 13742, 13743, 13744 |
+| TSK-13741 | high | Organize Karvey 14 in the tracker + record D-56 | done | |
+| TSK-13744 | high | BUG-169: CI of `main` red (time limit in nested table runs) | done | 3.13.5 |
+| TSK-13785 | high | BUG-171: no python 3.9 on ubuntu-latest (26.04) | done | 3.13.5 |
+| TSK-13742 | high | PR #34 (BUG-170) → shipped in 3.13.5 (PR #35) | done | |
+| TSK-13750 | high | Release 3.13.5 | done | installed in both accounts |
+| TSK-13743 | high | Required CI checks on `main` (admins included) | done | 6 checks, enforce_admins |
+| TSK-13787 | normal | BUG-172: close-external-prs stopped starting | done | `workflow_run` on the CI (PR #40); the schedule is a late fallback |
+| TSK-13746 | normal | Archive the released changes (PR #37) | done | |
+| TSK-13791 | normal | Archive team-adapters as a legacy record (D-57, PR #39) | done | |
+| TSK-13748 | normal | Pause wave3/mockup/living-docs | done | |
+| TSK-13747 | normal | Branch hygiene | done | main clone aligned with `origin/main`; PR #27 closed as superseded (BUG-52 fixed by BUG-141) |
+| TSK-13749 | high | Baseline benchmark | done | run 2026-12-16 with a simulated owner (D-58); `docs/spec/benchmark/baseline.md` |
 
-Waves 1–5 (TSK-13736..13740) wait in the backlog, each "waiting on" the previous one.
+## Waiting on the owner
+- **Wave 1 Qué+Cómo** (3.14.0): to be presented — BUG-173 first (the baseline lost 42 % of its exchanges to it), then cut hand-off approvals.
+- **First-time contributors' PRs (QA-26):** close by hand (A, recommended) or allow `pull_request_target` for that workflow only (B).
+
+## Next (Wave 1, backlog)
+TSK-13789 BUG-173 (an archive PR cannot pass the prod-gate) · TSK-13784 low QA findings (QA-3, 6, 7, 9, 11, 16, 17, 24 follow-ups, QA-26 open: owner chooses manual close (A) or an event policy (B)) · Waves 1–5 (TSK-13736..13740), each "waiting on" the previous one.

@@ -735,7 +735,7 @@ def change_spec_path(root, change):
         return p
     arch = base / pj.ARCHIVE_NAME
     if arch.is_dir():
-        hits = sorted(d for d in arch.iterdir() if d.is_dir() and (d.name == change or d.name.endswith("-" + change)))
+        hits = sorted(d for d in arch.iterdir() if d.is_dir() and (d.name == change or re.match(r"^\d{4}-\d{2}-\d{2}-%s$" % re.escape(change), d.name)))  # QA: not another id ending in -<id>
         if hits and (hits[-1] / "spec.json").is_file():
             return hits[-1] / "spec.json"
     raise NotFound("change %r not found (no %s)" % (change, rel(root, p)))
@@ -1379,7 +1379,7 @@ def cmd_qa_pass(args, root):
         sha = resolve_commit(root, args.sha or "HEAD")
         if sha is None:
             raise Usage("--sha %r is not a commit of this repository" % args.sha)
-    qa_dir = os.path.join("docs", "spec", "changes", args.change, "qa")
+    qa_dir = os.path.normpath(os.path.join(os.path.dirname(rel(root, change_spec_path(root, args.change))), "qa"))  # BUG-173
     review = os.path.normpath(args.review or "")
     try:
         if os.path.isabs(review):

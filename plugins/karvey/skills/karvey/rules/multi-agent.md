@@ -102,13 +102,28 @@ A production defect that must be fixed now (including one discovered during an E
 
 ## 8. Documentation-only PRs
 
-PRs that only touch docs/specs (`docs/**`, `*.md`, `spec.json`) are not exempt from CI, but they run a **light CI**: spec lint (valid JSON in every `spec.json`, required fields present, `links`/`inputs`/`decisions` well-formed, markdown links not broken). Build/test/deploy jobs are skipped by path filter. `project.json:docs_pr` declares who merges them:
+PRs that only touch documentation (Markdown under `docs/`, change records under `docs/spec/changes/`, root `*.md`; a `*.md` elsewhere, such as a skill, is behaviour) are not exempt from CI, but they run a **light CI**: spec lint (valid JSON in every `spec.json`, required fields present, `links`/`inputs`/`decisions` well-formed, markdown links not broken). Build/test/deploy jobs are skipped by path filter. `project.json:docs_pr` declares who merges them:
 
 ```json
 "docs_pr": { "ci": "spec-lint", "merged_by": "{name or role}" }
 ```
 
-A docs-only PR never triggers a deploy.
+A docs-only PR never triggers a deploy and needs no production approval. The prod-gate lets it through (BUG-173) when every file the PR brings is prose: Markdown under `docs/`; a change's records under `docs/spec/changes/` (Markdown, `spec.json`, `IMPLEMENTED`, static mockups: html, css, raster images), which is how an archive PR (`karvey-archive` step 8) reaches production; or a root `README`, `CHANGELOG`, `LICENSE`, `NOTICE`, `CONTRIBUTING`, `SECURITY`, `CODE_OF_CONDUCT` or `TRADEMARK` `.md`. These never count as documentation:
+
+- agent instruction files at any depth (`CLAUDE.md`, `CLAUDE.local.md`, `AGENT.md`, `AGENTS.md`, `GEMINI.md`);
+- the profile files the session hook injects (`manifest.md`, `manifest-compact.md`, `checklist.md`);
+- any dot-folder;
+- `project.json` or any other setting;
+- an executable bit, a symlink or a gitlink.
+
+How the gate decides:
+
+- the file list comes from the host (`gh pr view --json files`);
+- the clone must agree with that list, checked with git that ignores local config, replace refs and grafts;
+- the history from the host's base commit must be linear, or the gate says to rebase;
+- the merge must be bound to the checked commit (`gh pr merge --match-head-commit <sha>`), with no `--admin`, and the command must not point gh at another repo or host (`GH_REPO`, `GH_HOST`, `GH_CONFIG_DIR`).
+
+Other hosts, and anything else, go back to the normal gate. A project that serves or runs what is under `docs/` sets `enforcement.docs_only_lane: false`, read at the PR's base commit.
 
 ## 9. Agent environment readiness
 
