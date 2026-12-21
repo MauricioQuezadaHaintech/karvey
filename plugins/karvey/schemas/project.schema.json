@@ -137,6 +137,10 @@
           "type": "boolean",
           "x-karvey-default": true
         },
+        "docs_only_lane": {
+          "description": "BUG-173: false switches off the prod-gate's docs-only lane (a project that serves or runs what is under docs/); absent means on; read from the reviewed line only",
+          "type": "boolean"
+        },
         "plan_marker_ttl_min": {
           "type": "integer",
           "minimum": 5,

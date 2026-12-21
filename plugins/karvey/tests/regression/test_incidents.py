@@ -458,8 +458,12 @@ INDEX = {
         ("unit", "test_prodgate_docs_lane.py", "DocsOnlyLane.test_the_archive_pr_passes_without_a_production_approval"),
         ("unit", "test_prodgate_docs_lane.py", "DocsOnlyLane.test_a_docs_only_pr_with_no_change_passes"),
         ("unit", "test_prodgate_docs_lane.py", "DocsOnlyLane.test_code_in_the_archive_pr_keeps_the_normal_gate"),
-        ("unit", "test_prodgate_docs_lane.py", "DocsOnlyLane.test_a_markdown_file_outside_docs_is_not_documentation"),
+        ("unit", "test_prodgate_docs_lane.py", "DocsOnlyLane.test_project_json_is_configuration_not_documentation"),
+        ("unit", "test_prodgate_docs_lane.py", "DocsOnlyLane.test_a_moved_local_origin_ref_does_not_hide_a_code_commit"),
+        ("unit", "test_prodgate_docs_lane.py", "DocsOnlyLane.test_an_unbound_merge_is_told_to_bind_the_commit"),
+        ("unit", "test_prodgate_docs_lane.py", "DocsOnlyLane.test_a_symlink_under_docs_is_not_documentation"),
         ("unit", "test_prodgate_docs_lane.py", "QaPassOnAnArchivedChange.test_the_review_under_the_archived_folder_is_recorded"),
+        ("unit", "test_prodgate_docs_lane.py", "QaPassOnAnArchivedChange.test_another_id_ending_the_same_way_is_not_that_change"),
     ],
 }
 AUTOMATED = {"lint", "table", "unit", "node", "hooks"}

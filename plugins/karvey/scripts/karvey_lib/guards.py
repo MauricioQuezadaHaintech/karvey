@@ -1703,10 +1703,11 @@ def pr_info(c, cwd, budget):
     if c.kind == "gh":
         argv = ["gh", "pr", "view"] + ([c.selector] if c.selector else []) + \
                (["-R", c.repo_arg] if c.repo_arg else []) + \
-            ["--json", "baseRefName,headRefName,headRefOid,title,number,url"]
+            ["--json", "baseRefName,baseRefOid,headRefName,headRefOid,title,number,url"]
         data, err = _run_cli(argv, cwd, budget)
         keys = ("baseRefName", "headRefName", "title")
         sha = (data or {}).get("headRefOid")
+        base_sha = (data or {}).get("baseRefOid")
     elif c.kind == "az":
         if not c.selector:
             return None, "az repos pr update without --id"
@@ -1715,12 +1716,16 @@ def pr_info(c, cwd, budget):
         keys = ("targetRefName", "sourceRefName", "title")
         lm = (data or {}).get("lastMergeSourceCommit")
         sha = lm.get("commitId") if isinstance(lm, dict) else None
+        lt = (data or {}).get("lastMergeTargetCommit")
+        base_sha = lt.get("commitId") if isinstance(lt, dict) else None
     else:
         argv = ["glab", "mr", "view"] + ([c.selector] if c.selector else []) + \
                (["-R", c.repo_arg] if c.repo_arg else []) + ["--output", "json"]
         data, err = _run_cli(argv, cwd, budget)
         keys = ("target_branch", "source_branch", "title")
         sha = (data or {}).get("sha")
+        dr = (data or {}).get("diff_refs")
+        base_sha = dr.get("start_sha") if isinstance(dr, dict) else None
         if isinstance(data, dict) and isinstance(data.get("web_url"), str):
             data["url"] = data["web_url"]
     if err:
@@ -1736,7 +1741,8 @@ def pr_info(c, cwd, budget):
     return {"base": _strip_heads(base.replace("refs/heads/", "")),
             "head": _strip_heads(head.replace("refs/heads/", "")) if isinstance(head, str) else None,
             "title": title if isinstance(title, str) else "", "url": url,
-            "sha": sha.lower() if isinstance(sha, str) and _SHA.match(sha.lower()) else None}, None
+            "sha": sha.lower() if isinstance(sha, str) and _SHA.match(sha.lower()) else None,
+            "base_sha": base_sha.lower() if isinstance(base_sha, str) and _SHA.match(base_sha.lower()) else None}, None
 
 
 _SHA = re.compile(r"^[0-9a-f]{40}([0-9a-f]{24})?$")
@@ -1814,22 +1820,34 @@ def released_change(root, head, title, prefix):
     return cid, [d for d in deploying if d != cid]
 
 
-def docs_only_lane(root, base, released):
-    """BUG-173: the docs-only lane (``multi-agent.md`` §8) — the files a release brings into ``base`` when every one
-    is documentation (``docs/**`` or a root ``*.md``, the D-55 set), else None. Measured as
-    ``git diff origin/<base>...<released>``: a stale ``origin/<base>`` only widens the diff, so it can block, never
-    let code through; a commit or ref that is not here gives None (the normal gate applies)."""
-    if not (isinstance(released, str) and re.match(r"^[0-9a-f]{40}$", released)) or not base:
+# BUG-173 (QA): what the docs-only lane lets into production with no approval. Prose only: Markdown under docs/, the
+# records of a change under docs/spec/changes/ (the archive moves them), and a root *.md other than the agent
+# instruction files. Never project.json or any other configuration the guards read (it holds the gate's off-switch).
+_LANE_FILE = re.compile(r"^(docs/(?:.+/)?[^/]+\.md|docs/spec/changes/.+|(?!(?i:claude|agents|gemini)\.md$)[^/]+\.md)$")
+_LANE_BAD_MODE = ("120000", "160000")  # a symlink or a gitlink is not documentation
+
+
+def docs_only_lane(root, base_sha, released):
+    """BUG-173: the docs-only lane (``multi-agent.md`` §8) — the files a PR brings into production when every one is
+    documentation (``_LANE_FILE``), else None. ``base_sha`` is the host's tip of the base branch, never a local ref
+    (a local ``origin/<base>`` can be moved forward to hide a code commit); both commits must be in the clone."""
+    sha = re.compile(r"^[0-9a-f]{40}$")
+    if not (isinstance(released, str) and sha.match(released) and isinstance(base_sha, str) and sha.match(base_sha)):
         return None
-    rc, out = pj.git(["diff", "--name-only", "--no-renames", "refs/remotes/origin/%s...%s" % (base, released)],
+    rc, out = pj.git(["diff", "--raw", "--no-renames", "--no-abbrev", "-z", "%s...%s" % (base_sha, released)],
                      str(root))
     if rc != 0:
         return None
-    files = [f for f in (out or "").splitlines() if f.strip()]
-    docs = state_tool().DOCS_ONLY
-    if not files or not all(docs.match(f) for f in files):
-        return None
-    return files
+    parts = (out or "").split("\0")
+    files = []
+    for meta, path in zip(parts[0::2], parts[1::2]):
+        fields = meta.lstrip(":").split()
+        if len(fields) < 2 or fields[0] in _LANE_BAD_MODE or fields[1] in _LANE_BAD_MODE:
+            return None
+        if not _LANE_FILE.match(path):
+            return None
+        files.append(path)
+    return files or None
 
 
 def _pg_block(change, missing, reason):
@@ -2129,14 +2147,18 @@ def _evaluate_candidate(ctx, c, deadline):
         return _pg_block(None, "sha", "cannot verify the production approval: another command in this call "
                                       "(%s) can move the commit it releases; run the release command on its own"
                          % moved)
-    if c.kind != "git-push" and not (c.deferred and (c.bound or "").strip().lower() != released):  # BUG-48; a PR only
-        lane = docs_only_lane(root, base, released)
-        if lane is not None:  # BUG-173: archive PRs and other docs-only PRs need no production approval (§8)
-            return Decision.allow(stdout=["[karvey] prod-gate ALLOW docs-only lane into %s: %d file(s), all under "
-                                          "docs/ or a root *.md; no deploy, no production approval (BUG-173) "
-                                          "commit=%s" % (base, len(lane), released[:12])],
-                                  record={"reason": "docs-only", "branch": base, "sha": released,
-                                          "files": len(lane)}, audit=True)
+    lane = None
+    if c.kind != "git-push" and reviewed_setting(ctx, "docs_only_lane", root) is not False:
+        lane = docs_only_lane(root, info.get("base_sha"), released)
+    if lane is not None:  # BUG-173: archive PRs and other docs-only PRs need no production approval (§8)
+        if (c.bound or "").strip().lower() != released:  # QA: the head must not move between this check and the merge
+            return _pg_block(None, "sha", "docs-only lane: bind the merge to the checked commit so code cannot land "
+                                          "with it (gh: --match-head-commit %s, glab: --sha %s)" % (released, released))
+        return Decision.allow(stdout=["[karvey] prod-gate ALLOW docs-only lane into %s: %d file(s) of documentation; "
+                                      "no deploy, no production approval (BUG-173) commit=%s"
+                                      % (base, len(lane), released[:12])],
+                              record={"reason": "docs-only", "branch": base, "sha": released, "files": len(lane)},
+                              audit=True)
     cid, others = released_change(root, head, title, prefix)
     if cid is None and c.kind != "git-push":
         owned = _owner_release(ctx, c, root, head, title, prefix, released, base)

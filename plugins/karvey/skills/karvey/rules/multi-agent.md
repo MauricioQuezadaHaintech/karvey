@@ -102,13 +102,13 @@ A production defect that must be fixed now (including one discovered during an E
 
 ## 8. Documentation-only PRs
 
-PRs that only touch docs/specs (`docs/**` and root `*.md`; a `*.md` elsewhere, such as a skill, is behaviour) are not exempt from CI, but they run a **light CI**: spec lint (valid JSON in every `spec.json`, required fields present, `links`/`inputs`/`decisions` well-formed, markdown links not broken). Build/test/deploy jobs are skipped by path filter. `project.json:docs_pr` declares who merges them:
+PRs that only touch documentation (Markdown under `docs/`, change records under `docs/spec/changes/`, root `*.md`; a `*.md` elsewhere, such as a skill, is behaviour) are not exempt from CI, but they run a **light CI**: spec lint (valid JSON in every `spec.json`, required fields present, `links`/`inputs`/`decisions` well-formed, markdown links not broken). Build/test/deploy jobs are skipped by path filter. `project.json:docs_pr` declares who merges them:
 
 ```json
 "docs_pr": { "ci": "spec-lint", "merged_by": "{name or role}" }
 ```
 
-A docs-only PR never triggers a deploy and needs no production approval: the prod-gate measures the PR with `git diff --name-only origin/<production>...<head>` and lets it through when every file is documentation (BUG-173). This is how an archive PR (`karvey-archive` step 8) reaches production. One code file, a head commit missing from the clone, or a deferred merge not bound to its commit put the PR back under the normal gate.
+A docs-only PR never triggers a deploy and needs no production approval. The prod-gate lets it through (BUG-173) when every file the PR brings is prose: Markdown under `docs/`, a change's records under `docs/spec/changes/` (that is how an archive PR, `karvey-archive` step 8, reaches production), or a root `*.md` other than `CLAUDE.md`, `AGENTS.md` and `GEMINI.md`. `project.json` and any other setting never count as documentation. The gate measures the files against the base commit the host reports, refuses symlinks and gitlinks, and needs the merge bound to the checked commit (`gh pr merge --match-head-commit <sha>`, `glab mr merge --sha <sha>`); anything else goes back to the normal gate. A project that serves or runs what is under `docs/` sets `enforcement.docs_only_lane: false` (read from the reviewed line only).
 
 ## 9. Agent environment readiness
 
