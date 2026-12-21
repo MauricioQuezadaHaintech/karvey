@@ -1440,6 +1440,8 @@ def _opt(args, *names):
                 return args[i + 1]
             if a.startswith(n + "="):
                 return a[len(n) + 1:]
+            if len(n) == 2 and n[0] == "-" and n[1] != "-" and a.startswith(n) and len(a) > 2:
+                return a[2:]  # BUG-173 QA4: gh takes -Rowner/repo attached
     return None
 
 
@@ -1829,10 +1831,12 @@ def released_change(root, head, title, prefix):
 # docs/; a change's records under docs/spec/changes/ (the archive moves them): Markdown, spec.json, IMPLEMENTED, static
 # mockups (html, css, raster images); and a root *.md. Never project.json or any other setting the guards read, nothing
 # executable, no dot-folder (a nested .claude/ is loaded by the agent), and no file the agent loads as instructions:
-# agent instruction files at any depth, and the profile's manifest and checklist (the session hook injects them).
+# agent instruction files at any depth, and the profile's manifest and checklist (the session hook injects them as
+# rules). The handoff and board are the agent's own notes, read from the working copy: they stay prose. Root files
+# only from an allowlist (QA4: other tools read WARP.md, CRUSH.md and the like as instructions).
 _LANE_FILE = re.compile(r"docs/(?:[^/]+/)*[^/]+\.md"
                         r"|docs/spec/changes/(?:[^/]+/)*(?:spec\.json|IMPLEMENTED|[^/]+\.(?:html|css|png|jpe?g|webp|gif))"
-                        r"|[^/]+\.md")
+                        r"|(?i:README|CHANGELOG|LICENSE|NOTICE|CONTRIBUTING|SECURITY|CODE_OF_CONDUCT|TRADEMARK)\.md")
 _LANE_AGENT_FILE = re.compile(r"(?i)(?:claude(?:\.local)?|agents?|gemini|manifest(?:-compact)?|checklist)\.md")
 _LANE_MODES = ("100644", "000000")  # a regular non-executable file, or a deletion
 _SHA40 = re.compile(r"^[0-9a-f]{40}$")
@@ -1855,10 +1859,11 @@ def _lane_git(root, args, deadline):
     env = dict(os.environ, GIT_CONFIG_NOSYSTEM="1", GIT_CONFIG_GLOBAL=os.devnull, GIT_NO_REPLACE_OBJECTS="1",
                GIT_GRAFT_FILE=os.devnull)
     for k in ("GIT_DIR", "GIT_WORK_TREE", "GIT_OBJECT_DIRECTORY", "GIT_ALTERNATE_OBJECT_DIRECTORIES",
-              "GIT_CONFIG_PARAMETERS", "GIT_CONFIG_COUNT", "GIT_REPLACE_REF_BASE"):
+              "GIT_CONFIG_PARAMETERS", "GIT_CONFIG_COUNT", "GIT_REPLACE_REF_BASE", "GIT_COMMON_DIR"):
         env.pop(k, None)
     try:
-        cp = subprocess.run(["git", "--no-replace-objects", "-c", "diff.ignoreSubmodules=none"] + list(args),
+        cp = subprocess.run(["git", "--no-replace-objects", "-c", "diff.ignoreSubmodules=none",
+                             "-c", "core.commitGraph=false"] + list(args),
                             cwd=str(root), stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, env=env,
                             timeout=min(pj.GIT_TIMEOUT_S, left), check=False)
     except (OSError, subprocess.TimeoutExpired):
@@ -1901,15 +1906,32 @@ def docs_only_lane(root, info, released, deadline):
         parts.pop()
     if len(parts) % 2:
         return None, None
-    files = []
+    files, dst_modes = [], []
     for meta, path in zip(parts[0::2], parts[1::2]):
         fields = meta.lstrip(":").split()
         if len(fields) < 2 or fields[0] not in _LANE_MODES or fields[1] not in _LANE_MODES or not _lane_file_ok(path):
             return None, None
         files.append(path)
-    if not files or sorted(files) != sorted(host):
+        dst_modes.append(fields[1])
+    # QA4: GitHub lists a rename by its new path only; the clone lists the deletion too. Every host path must be in
+    # the clone's list, and anything only the clone lists must be a deletion (already checked to be prose).
+    deleted = {p for p, m in zip(files, dst_modes) if m == "000000"}
+    if not files or not set(host) <= set(files) or any(f not in host and f not in deleted for f in files):
         return None, None
     return "docs", files
+
+
+_LANE_GH_ENV = re.compile(r"\bGH_(?:REPO|HOST|ENTERPRISE_[A-Z_]+|CONFIG_DIR)\b")
+
+
+def _lane_target_ok(ctx, c, root, info):
+    """QA4: the lane needs the PR the gate read to be the PR that is merged — no ``GH_REPO``/``GH_HOST``/``GH_CONFIG_DIR``
+    anywhere in the call (the gate's own gh does not see them), the host's URL answering to this clone, and no
+    ``--admin`` (it skips the host's required reviews and checks)."""
+    if _LANE_GH_ENV.search(ctx.payload.command or "") or "--admin" in (c.seg.argv if c.seg else []):
+        return False
+    got = _host_repo(info.get("url") or "")
+    return bool(got) and clones.answers_to(str(root), got)
 
 
 def lane_switched_off(root, base_sha, deadline):
@@ -2225,8 +2247,8 @@ def _evaluate_candidate(ctx, c, deadline):
                                       "(%s) can move the commit it releases; run the release command on its own"
                          % moved)
     verdict, lane = (None, None)
-    if c.kind == "gh" and info.get("files") and info.get("base_sha"):  # BUG-173: only a host that lists the files
-        verdict, lane = docs_only_lane(root, info, released, deadline)
+    if c.kind == "gh" and info.get("files") and info.get("base_sha") and _lane_target_ok(ctx, c, root, info):
+        verdict, lane = docs_only_lane(root, info, released, deadline)  # BUG-173: only a host that lists the files
         if verdict is not None and lane_switched_off(root, info["base_sha"], deadline):
             verdict = None
     if verdict == "rebase":  # QA round 3: every file is prose, but a merge commit hides what the host would land

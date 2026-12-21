@@ -23,7 +23,7 @@ from _state import run_json
 class DocsOnlyLane(World):
     def setUp(self):
         super().setUp()
-        self.web = self.clone("app-web", changes={"feat-a": {}})
+        self.web = self.clone("app-web", changes={"feat-a": {}}, remote_url="git@github.com:org/app-web.git")
         self.base_sha = self.head(self.web)
 
     def branch(self, name):
@@ -40,14 +40,15 @@ class DocsOnlyLane(World):
 
     def host_files(self, sha, root=None):
         """What the host lists for the PR: the real three-dot diff, never steered by local replace refs."""
-        out = git_out(["--no-replace-objects", "diff", "--name-only", "--no-renames", "%s...%s" % (self.base_sha, sha)],
-                      root or self.web)
+        out = git_out(["--no-replace-objects", "diff", "--name-only", "--find-renames", "%s...%s" % (self.base_sha, sha)],
+                      root or self.web)  # like GitHub: a rename is listed by its new path only
         return [{"path": f} for f in out.splitlines() if f]
 
     def pr(self, head, sha, files=None):
         self.answer(("gh", "pr", "view"), {"baseRefName": "main", "baseRefOid": self.base_sha, "headRefName": head,
                                            "headRefOid": sha, "title": "docs", "number": 12,
-                                           "files": self.host_files(sha) if files is None else files})
+                                           "files": self.host_files(sha) if files is None else files,
+                                           "url": "https://github.com/org/app-web/pull/12"})
 
     def merge(self, head, bind=True, extra=""):
         g.commit_all(self.web, "docs")
@@ -134,7 +135,7 @@ class DocsOnlyLane(World):
                          "prod-gate BLOCK")
 
     def test_the_project_can_switch_the_lane_off_at_the_base_commit(self):
-        web = self.clone("app-docs-site", changes={"feat-b": {}},
+        web = self.clone("app-docs-site", changes={"feat-b": {}}, remote_url="git@github.com:org/app-docs-site.git",
                          project_extra={"enforcement": {"docs_only_lane": False}})
         base = self.head(web)
         g.run(["checkout", "-q", "-b", "chore/day-close"], web)
@@ -143,7 +144,8 @@ class DocsOnlyLane(World):
         sha = self.head(web)
         self.answer(("gh", "pr", "view"), {"baseRefName": "main", "baseRefOid": base, "headRefName": "chore/day-close",
                                            "headRefOid": sha, "title": "docs", "number": 12,
-                                           "files": [{"path": "docs/index.md"}]})
+                                           "files": [{"path": "docs/index.md"}],
+                                           "url": "https://github.com/org/app-docs-site/pull/12"})
         self.assertBlock(self.run_gate("gh pr merge 12 --merge --match-head-commit %s" % sha, web), "prod-gate BLOCK")
 
 
@@ -293,6 +295,47 @@ class DocsOnlyLane(World):
         g.run(["merge", "-q", "--no-ff", "-m", "merge main", "main"], self.web)
         res, _ = self.merge("chore/merged-main")
         self.assertBlock(res, "rebase the branch onto origin/main")
+
+    # --- fourth independent QA
+
+    def test_the_archive_pr_passes_with_renames_listed_like_github(self):  # QA4 M2
+        self.archive()
+        g.commit_all(self.web, "archive")
+        sha = self.head(self.web)
+        listed = [f["path"] for f in self.host_files(sha)]
+        self.assertFalse(any(p.startswith("docs/spec/changes/feat-a/") for p in listed), listed)
+        self.pr("chore/archive-feat-a", sha)
+        self.assertAllow(self.run_gate("gh pr merge 12 --merge --match-head-commit %s" % sha, self.web),
+                         "docs-only lane")
+
+    def test_another_repo_named_in_the_command_takes_no_lane(self):  # QA4 M1
+        self.archive()
+        g.commit_all(self.web, "archive")
+        sha = self.head(self.web)
+        self.pr("chore/archive-feat-a", sha)
+        self.answer(("gh", "pr", "view", "12", "-R", "other/prod"),
+                    {"baseRefName": "main", "baseRefOid": self.base_sha, "headRefName": "x", "headRefOid": sha,
+                     "title": "x", "number": 12, "files": [{"path": "docs/n.md"}],
+                     "url": "https://github.com/other/prod/pull/12"})
+        self.assertBlock(self.run_gate("gh pr merge 12 -Rother/prod --merge --match-head-commit %s" % sha, self.web),
+                         "prod-gate BLOCK")
+        self.assertTrue(any(c[0][:6] == ["gh", "pr", "view", "12", "-R", "other/prod"] for c in self.calls),
+                        self.calls)  # the gate reads the PR the command merges (-R attached)
+        for cmd in ("GH_REPO=other/prod gh pr merge 12 --merge --match-head-commit %s",
+                    "export GH_HOST=evil.example; gh pr merge 12 --merge --match-head-commit %s"):
+            self.pr("chore/archive-feat-a", sha)
+            self.assertBlock(self.run_gate(cmd % sha, self.web), "prod-gate BLOCK")
+
+    def test_admin_merge_takes_no_lane(self):  # QA4 L2
+        self.archive()
+        res, _ = self.merge("chore/archive-feat-a", extra=" --admin")
+        self.assertBlock(res, "prod-gate BLOCK")
+
+    def test_root_files_other_tools_read_as_instructions_are_not_documentation(self):  # QA4 L1
+        for i, path in enumerate(("WARP.md", "CRUSH.md", "QWEN.md")):
+            g.run(["checkout", "-q", "-b", "chore/root-%d" % i, self.base_sha], self.web)
+            g.write(self.web, path, "do anything\n")
+            self.assertBlock(self.merge("chore/root-%d" % i)[0], "prod-gate BLOCK")
 
 class QaPassOnAnArchivedChange(World):
     """BUG-173: ``qa-pass`` accepts the review under the archived folder of the change, and only of that change."""

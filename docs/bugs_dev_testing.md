@@ -2709,7 +2709,8 @@ after production.
   production approval when every file it brings is prose:
   - Markdown under `docs/`;
   - a change's records under `docs/spec/changes/` (Markdown, `spec.json`, `IMPLEMENTED`, static mockups);
-  - a root `*.md`.
+  - a root `README`, `CHANGELOG`, `LICENSE`, `NOTICE`, `CONTRIBUTING`, `SECURITY`, `CODE_OF_CONDUCT` or
+    `TRADEMARK` `.md`.
 - **Never documentation:**
   - agent instruction files at any depth (`CLAUDE.md`, `CLAUDE.local.md`, `AGENT.md`, `AGENTS.md`, `GEMINI.md`);
   - the profile files the session hook injects (`manifest.md`, `manifest-compact.md`, `checklist.md`);
@@ -2734,7 +2735,14 @@ after production.
   - round 2: criss-cross merge bases; an evil merge plus a rebase merge; the opt-out failed open; nested agent files;
     the executable bit; control characters;
   - round 3: replace refs fooled the local checks; local config hid a gitlink; profile files and `.claude/` folders
-    passed.
+    passed;
+  - round 4: no critical or high finding left. Fixed from it:
+    - archive renames, which GitHub lists by their new path only, never matched the clone's list, so the lane never
+      took a real archive PR;
+    - an attached `-R<repo>` and `GH_REPO`/`GH_HOST` made the gate read another PR;
+    - `--admin` passed;
+    - root files that other tools read as instructions passed (the root is now an allowlist);
+    - the commit-graph could still steer the cross-check.
 
   All of them are closed and pinned by tests.
 - **Known limits:**
@@ -2743,7 +2751,7 @@ after production.
   - `qa_covers` (D-55) keeps its broader docs set; it only covers QA, never the approval.
 
 ### Regression test
-`plugins/karvey/tests/unit/test_prodgate_docs_lane.py`: 31 tests.
+`plugins/karvey/tests/unit/test_prodgate_docs_lane.py`: 35 tests.
 - **Let through:** the archive PR, a docs-only PR with no change, board and handoff, a mockup in a change folder,
   and a deferred merge bound to its commit.
 - **Kept under the normal gate, or told to rebase:** every bypass above, plus code, an unbound merge, an unknown head
@@ -2755,7 +2763,7 @@ after production.
 | Date | State | By (human + AI model) | Note |
 |------|-------|------------------------|------|
 | 2026-12-13 | DIAGNOSTICADO | Mauricio Quezada Ibáñez + Claude Opus 5.5 | found merging PR #37; fix routed to Wave 1 |
-| 2026-12-21 | EN FIX | Mauricio Quezada Ibáñez + Claude Opus 5.5 | docs-only lane in the prod-gate + `qa-pass` on archived folders; three independent QA rounds found 9 bypasses and several minor issues, all fixed; regression test 31/31 (Wave 1, D-59) |
+| 2026-12-21 | EN FIX | Mauricio Quezada Ibáñez + Claude Opus 5.5 | docs-only lane in the prod-gate + `qa-pass` on archived folders; four independent QA rounds found 11 bypasses and several minor issues, all fixed; regression test 35/35 (Wave 1, D-59) |
 
 ## BUG-52 — The prod-gate looked up an `az` PR without the organization the command named
 - **Priority:** medium
