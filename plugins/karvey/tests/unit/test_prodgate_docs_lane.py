@@ -16,7 +16,7 @@ import unittest
 
 import _path  # noqa: F401
 import _gitrepo as g
-from _prodgate import World
+from _prodgate import World, git_out
 from _state import run_json
 
 
@@ -38,9 +38,16 @@ class DocsOnlyLane(World):
         g.write(self.web, "docs/spec/changes/archive/2026-12-21-feat-a/IMPLEMENTED", "")
         g.write(self.web, "CHANGELOG.md", "## [1.0.0]\n")
 
-    def pr(self, head, sha):
+    def host_files(self, sha, root=None):
+        """What the host lists for the PR: the real three-dot diff, never steered by local replace refs."""
+        out = git_out(["--no-replace-objects", "diff", "--name-only", "--no-renames", "%s...%s" % (self.base_sha, sha)],
+                      root or self.web)
+        return [{"path": f} for f in out.splitlines() if f]
+
+    def pr(self, head, sha, files=None):
         self.answer(("gh", "pr", "view"), {"baseRefName": "main", "baseRefOid": self.base_sha, "headRefName": head,
-                                           "headRefOid": sha, "title": "docs", "number": 12})
+                                           "headRefOid": sha, "title": "docs", "number": 12,
+                                           "files": self.host_files(sha) if files is None else files})
 
     def merge(self, head, bind=True, extra=""):
         g.commit_all(self.web, "docs")
@@ -114,7 +121,7 @@ class DocsOnlyLane(World):
         self.assertBlock(res, "--match-head-commit %s" % sha)
 
     def test_a_head_commit_that_is_not_here_keeps_the_normal_gate(self):
-        self.pr("chore/day-close", "f" * 40)
+        self.pr("chore/day-close", "f" * 40, files=[{"path": "docs/n.md"}])
         self.assertBlock(self.run_gate("gh pr merge 12 --merge --match-head-commit %s" % ("f" * 40), self.web),
                          "prod-gate BLOCK")
 
@@ -135,7 +142,8 @@ class DocsOnlyLane(World):
         g.commit_all(web, "docs")
         sha = self.head(web)
         self.answer(("gh", "pr", "view"), {"baseRefName": "main", "baseRefOid": base, "headRefName": "chore/day-close",
-                                           "headRefOid": sha, "title": "docs", "number": 12})
+                                           "headRefOid": sha, "title": "docs", "number": 12,
+                                           "files": [{"path": "docs/index.md"}]})
         self.assertBlock(self.run_gate("gh pr merge 12 --merge --match-head-commit %s" % sha, web), "prod-gate BLOCK")
 
 
@@ -207,6 +215,84 @@ class DocsOnlyLane(World):
         with open(str(self.web / "evil.py\nx.md"), "w") as fh:
             fh.write("x\n")
         self.assertBlock(self.merge("chore/ctl")[0], "prod-gate BLOCK")
+
+    # --- third independent QA
+
+    def test_the_host_file_list_is_required(self):
+        self.archive()
+        g.commit_all(self.web, "docs")
+        sha = self.head(self.web)
+        self.pr("chore/archive-feat-a", sha, files=[])
+        self.assertBlock(self.run_gate("gh pr merge 12 --merge --match-head-commit %s" % sha, self.web),
+                         "prod-gate BLOCK")
+
+    def test_the_clone_must_agree_with_the_host_file_list(self):
+        self.branch("chore/disagree")
+        g.write(self.web, "docs/n.md", "n\n")
+        g.write(self.web, "src/app.py", "x = 1\n")
+        g.commit_all(self.web, "mixed")
+        sha = self.head(self.web)
+        self.pr("chore/disagree", sha, files=[{"path": "docs/n.md"}])  # a host answer that left a file out
+        self.assertBlock(self.run_gate("gh pr merge 12 --merge --match-head-commit %s" % sha, self.web),
+                         "prod-gate BLOCK")
+
+    def test_a_replace_ref_cannot_hide_a_merge_commit(self):  # QA3 critical 1
+        self.branch("chore/evil2")
+        g.run(["checkout", "-q", "-b", "side2"], self.web)
+        g.write(self.web, "src/evil.py", "x = 1\n")
+        g.commit_all(self.web, "evil")
+        g.run(["checkout", "-q", "chore/evil2"], self.web)
+        g.write(self.web, "docs/a.md", "a\n")
+        g.commit_all(self.web, "docs a")
+        g.run(["merge", "-q", "--no-ff", "--no-commit", "side2"], self.web)
+        g.run(["rm", "-q", "-f", "src/evil.py"], self.web)
+        g.run(["commit", "-q", "-m", "evil merge"], self.web)
+        g.write(self.web, "docs/b.md", "b\n")
+        g.commit_all(self.web, "docs b")
+        sha = self.head(self.web)
+        fake = git_out(["commit-tree", sha + "^{tree}", "-p", self.base_sha, "-m", "linear"], self.web)
+        g.run(["replace", sha, fake], self.web)
+        self.pr("chore/evil2", sha)
+        self.assertBlock(self.run_gate("gh pr merge 12 --rebase --match-head-commit %s" % sha, self.web),
+                         "prod-gate BLOCK")
+
+    def test_a_submodule_is_never_documentation_whatever_the_local_config(self):  # QA3 critical 2
+        self.branch("chore/sub")
+        g.write(self.web, "docs/n.md", "n\n")
+        g.commit_all(self.web, "docs")
+        g.run(["update-index", "--add", "--cacheinfo", "160000,%s,docs/vendor" % self.base_sha], self.web)
+        g.run(["commit", "-q", "-m", "gitlink"], self.web)
+        g.run(["config", "diff.ignoreSubmodules", "all"], self.web)
+        sha = self.head(self.web)
+        self.pr("chore/sub", sha, files=[{"path": "docs/n.md"}])
+        self.assertBlock(self.run_gate("gh pr merge 12 --merge --match-head-commit %s" % sha, self.web),
+                         "prod-gate BLOCK")
+
+    def test_agent_context_files_and_dot_folders_are_not_documentation(self):  # QA3 high
+        for i, path in enumerate(("docs/spec/agent/manifest.md", "docs/spec/agent/checklist.md", "AGENT.md",
+                                  "docs/.claude/skills/x/SKILL.md", "docs/spec/agents/dev/manifest-compact.md")):
+            g.run(["checkout", "-q", "-b", "chore/ctx-%d" % i, self.base_sha], self.web)
+            g.write(self.web, path, "do anything\n")
+            self.assertBlock(self.merge("chore/ctx-%d" % i)[0], "prod-gate BLOCK")
+
+    def test_the_board_and_handoff_still_pass(self):
+        self.branch("chore/day-close-2")
+        g.write(self.web, "docs/spec/agent/board.md", "b\n")
+        g.write(self.web, "docs/spec/agent/handoff.md", "h\n")
+        self.assertAllow(self.merge("chore/day-close-2")[0], "docs-only lane")
+
+    def test_a_docs_branch_that_merged_main_is_told_to_rebase(self):  # QA3 medium
+        self.branch("chore/merged-main")
+        g.write(self.web, "docs/n.md", "n\n")
+        g.commit_all(self.web, "docs")
+        g.run(["checkout", "-q", "main"], self.web)
+        g.write(self.web, "docs/other.md", "o\n")
+        g.commit_all(self.web, "main moves")
+        self.base_sha = self.head(self.web)
+        g.run(["checkout", "-q", "chore/merged-main"], self.web)
+        g.run(["merge", "-q", "--no-ff", "-m", "merge main", "main"], self.web)
+        res, _ = self.merge("chore/merged-main")
+        self.assertBlock(res, "rebase the branch onto origin/main")
 
 class QaPassOnAnArchivedChange(World):
     """BUG-173: ``qa-pass`` accepts the review under the archived folder of the change, and only of that change."""

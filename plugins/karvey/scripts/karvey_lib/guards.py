@@ -1703,11 +1703,13 @@ def pr_info(c, cwd, budget):
     if c.kind == "gh":
         argv = ["gh", "pr", "view"] + ([c.selector] if c.selector else []) + \
                (["-R", c.repo_arg] if c.repo_arg else []) + \
-            ["--json", "baseRefName,baseRefOid,headRefName,headRefOid,title,number,url"]
+            ["--json", "baseRefName,baseRefOid,headRefName,headRefOid,title,number,url,files"]
         data, err = _run_cli(argv, cwd, budget)
         keys = ("baseRefName", "headRefName", "title")
         sha = (data or {}).get("headRefOid")
         base_sha = (data or {}).get("baseRefOid")
+        fl = (data or {}).get("files")  # BUG-173: what the host merges
+        files = [f.get("path") for f in fl if isinstance(f, dict)] if isinstance(fl, list) else None
     elif c.kind == "az":
         if not c.selector:
             return None, "az repos pr update without --id"
@@ -1718,6 +1720,7 @@ def pr_info(c, cwd, budget):
         sha = lm.get("commitId") if isinstance(lm, dict) else None
         lt = (data or {}).get("lastMergeTargetCommit")
         base_sha = lt.get("commitId") if isinstance(lt, dict) else None
+        files = None
     else:
         argv = ["glab", "mr", "view"] + ([c.selector] if c.selector else []) + \
                (["-R", c.repo_arg] if c.repo_arg else []) + ["--output", "json"]
@@ -1726,6 +1729,7 @@ def pr_info(c, cwd, budget):
         sha = (data or {}).get("sha")
         dr = (data or {}).get("diff_refs")
         base_sha = dr.get("start_sha") if isinstance(dr, dict) else None
+        files = None
         if isinstance(data, dict) and isinstance(data.get("web_url"), str):
             data["url"] = data["web_url"]
     if err:
@@ -1742,7 +1746,8 @@ def pr_info(c, cwd, budget):
             "head": _strip_heads(head.replace("refs/heads/", "")) if isinstance(head, str) else None,
             "title": title if isinstance(title, str) else "", "url": url,
             "sha": sha.lower() if isinstance(sha, str) and _SHA.match(sha.lower()) else None,
-            "base_sha": base_sha.lower() if isinstance(base_sha, str) and _SHA.match(base_sha.lower()) else None}, None
+            "base_sha": base_sha.lower() if isinstance(base_sha, str) and _SHA.match(base_sha.lower()) else None,
+            "files": files if files and all(isinstance(f, str) for f in files) else None}, None
 
 
 _SHA = re.compile(r"^[0-9a-f]{40}([0-9a-f]{24})?$")
@@ -1820,71 +1825,101 @@ def released_change(root, head, title, prefix):
     return cid, [d for d in deploying if d != cid]
 
 
-# BUG-173 (QA): what the docs-only lane lets into production with no approval. Prose only: Markdown under docs/; a
-# change's records under docs/spec/changes/ (the archive moves them): Markdown, spec.json, IMPLEMENTED, static mockups
-# (html, css, images); and a root *.md. Never project.json or any other setting the guards read (it holds the gate's
-# off-switch), nothing executable, and no agent instruction file at any depth.
+# BUG-173 (QA rounds 1-3): what the docs-only lane lets into production with no approval. Prose only: Markdown under
+# docs/; a change's records under docs/spec/changes/ (the archive moves them): Markdown, spec.json, IMPLEMENTED, static
+# mockups (html, css, raster images); and a root *.md. Never project.json or any other setting the guards read, nothing
+# executable, no dot-folder (a nested .claude/ is loaded by the agent), and no file the agent loads as instructions:
+# agent instruction files at any depth, and the profile's manifest and checklist (the session hook injects them).
 _LANE_FILE = re.compile(r"docs/(?:[^/]+/)*[^/]+\.md"
-                        r"|docs/spec/changes/(?:[^/]+/)*(?:spec\.json|IMPLEMENTED|[^/]+\.(?:html|css|png|jpe?g|svg|webp|gif))"
+                        r"|docs/spec/changes/(?:[^/]+/)*(?:spec\.json|IMPLEMENTED|[^/]+\.(?:html|css|png|jpe?g|webp|gif))"
                         r"|[^/]+\.md")
-_LANE_AGENT_FILE = re.compile(r"(?i)(?:claude(?:\.local)?|agents|gemini)\.md")
+_LANE_AGENT_FILE = re.compile(r"(?i)(?:claude(?:\.local)?|agents?|gemini|manifest(?:-compact)?|checklist)\.md")
 _LANE_MODES = ("100644", "000000")  # a regular non-executable file, or a deletion
 _SHA40 = re.compile(r"^[0-9a-f]{40}$")
 
 
 def _lane_file_ok(path):
-    if any(ord(ch) < 32 or ord(ch) == 127 for ch in path) or not _LANE_FILE.fullmatch(path):
+    if not isinstance(path, str) or any(ord(ch) < 32 or ord(ch) == 127 for ch in path):
+        return False
+    if not _LANE_FILE.fullmatch(path) or any(seg.startswith(".") for seg in path.split("/")):
         return False
     return not _LANE_AGENT_FILE.fullmatch(path.rsplit("/", 1)[-1])
 
 
-def docs_only_lane(root, base_sha, released):
-    """BUG-173: the docs-only lane (``multi-agent.md`` §8) — the files a PR brings into production when every one is
-    documentation (``_lane_file_ok``), else None. ``base_sha`` is the host's tip of the base branch, never a local
-    ref (a local ``origin/<base>`` can be moved forward to hide a code commit); both commits must be in the clone.
-    QA: the history from the base must be linear (one merge base, no merge commit), because with a criss-cross base
-    or an evil merge the three-dot diff is not what a host merge, squash or rebase lands."""
+def _lane_git(root, args, deadline):
+    """``(rc, stdout bytes)`` of a git call the agent's local settings cannot steer (QA round 3): no system or global
+    config, no replace refs, no grafts, submodules never ignored; bounded by the hook's deadline (fails closed)."""
+    left = deadline - time.monotonic()
+    if left <= 0.2:
+        return 124, b""
+    env = dict(os.environ, GIT_CONFIG_NOSYSTEM="1", GIT_CONFIG_GLOBAL=os.devnull, GIT_NO_REPLACE_OBJECTS="1",
+               GIT_GRAFT_FILE=os.devnull)
+    for k in ("GIT_DIR", "GIT_WORK_TREE", "GIT_OBJECT_DIRECTORY", "GIT_ALTERNATE_OBJECT_DIRECTORIES",
+              "GIT_CONFIG_PARAMETERS", "GIT_CONFIG_COUNT", "GIT_REPLACE_REF_BASE"):
+        env.pop(k, None)
+    try:
+        cp = subprocess.run(["git", "--no-replace-objects", "-c", "diff.ignoreSubmodules=none"] + list(args),
+                            cwd=str(root), stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, env=env,
+                            timeout=min(pj.GIT_TIMEOUT_S, left), check=False)
+    except (OSError, subprocess.TimeoutExpired):
+        return 124, b""
+    return cp.returncode, cp.stdout
+
+
+def docs_only_lane(root, info, released, deadline):
+    """BUG-173: the docs-only lane (``multi-agent.md`` §8). Returns ``(verdict, files)``: ``docs`` (pass), ``rebase``
+    (every file is prose but the history is not linear: actionable), or None (the normal gate applies).
+
+    - The file list comes from the host (``gh pr view --json files``): what the host merges, not what the clone says.
+    - The clone must agree, with git steered by nothing local (``_lane_git``): the same files, each a regular file
+      (no gitlink, symlink or executable bit), and a linear history from the host's base commit (one merge base, no
+      merge commit) so a merge, a squash and a rebase all land exactly those files.
+    - Any doubt (no host list, a commit missing here, a shallow clone, a timeout) gives None."""
+    host = info.get("files") if isinstance(info, dict) else None
+    base_sha = info.get("base_sha") if isinstance(info, dict) else None
+    if not (isinstance(host, list) and host and all(_lane_file_ok(f) for f in host)):
+        return None, None
     if not (isinstance(released, str) and _SHA40.match(released) and isinstance(base_sha, str)
             and _SHA40.match(base_sha)):
-        return None
-    rc, out = pj.git(["merge-base", "--all", base_sha, released], str(root))
-    if rc != 0 or len([x for x in (out or "").split() if x]) != 1:
-        return None
-    rc, out = pj.git(["rev-list", "--merges", "%s..%s" % (base_sha, released)], str(root))
-    if rc != 0 or (out or "").strip():
-        return None
-    try:  # not pj.git: its strip() would drop a trailing control character of the last path
-        cp = subprocess.run(["git", "diff", "--raw", "--no-renames", "--no-abbrev", "-z",
-                             "%s...%s" % (base_sha, released)], cwd=str(root), stdout=subprocess.PIPE,
-                            stderr=subprocess.DEVNULL, timeout=pj.GIT_TIMEOUT_S, check=False)
-    except (OSError, subprocess.TimeoutExpired):
-        return None
-    if cp.returncode != 0:
-        return None
-    parts = cp.stdout.decode("utf-8", "replace").split("\0")
+        return None, None
+    rc, out = _lane_git(root, ["rev-parse", "--is-shallow-repository"], deadline)
+    if rc != 0 or out.strip() != b"false":
+        return None, None
+    rc, out = _lane_git(root, ["merge-base", "--all", base_sha, released], deadline)
+    bases = out.split() if rc == 0 else []
+    rc2, merges = _lane_git(root, ["rev-list", "--merges", "%s..%s" % (base_sha, released)], deadline)
+    if rc != 0 or rc2 != 0:
+        return None, None
+    if len(bases) != 1 or merges.strip():
+        return "rebase", host
+    rc, out = _lane_git(root, ["diff-tree", "-r", "-z", "--raw", "--no-renames", "--no-abbrev",
+                               "--ignore-submodules=none", bases[0].decode("ascii", "replace"), released], deadline)
+    if rc != 0:
+        return None, None
+    parts = out.decode("utf-8", "replace").split("\0")
     if parts and parts[-1] == "":
         parts.pop()
     if len(parts) % 2:
-        return None
+        return None, None
     files = []
     for meta, path in zip(parts[0::2], parts[1::2]):
         fields = meta.lstrip(":").split()
-        if len(fields) < 2 or fields[0] not in _LANE_MODES or fields[1] not in _LANE_MODES:
-            return None
-        if not _lane_file_ok(path):
-            return None
+        if len(fields) < 2 or fields[0] not in _LANE_MODES or fields[1] not in _LANE_MODES or not _lane_file_ok(path):
+            return None, None
         files.append(path)
-    return files or None
+    if not files or sorted(files) != sorted(host):
+        return None, None
+    return "docs", files
 
 
-def lane_switched_off(root, base_sha):
+def lane_switched_off(root, base_sha, deadline):
     """QA: ``enforcement.docs_only_lane`` as committed at the host's base commit (not a local ref the agent can
     move). Off when it is ``false`` and also when that ``project.json`` cannot be read (fail closed)."""
-    rc, out = pj.git(["show", "%s:%s" % (base_sha, "docs/spec/project.json")], str(root))
+    rc, out = _lane_git(root, ["show", "%s:%s" % (base_sha, "docs/spec/project.json")], deadline)
     if rc != 0:
         return True
     try:
-        data = json.loads(out)
+        data = json.loads(out.decode("utf-8", "replace"))
     except ValueError:
         return True
     if not isinstance(data, dict):
@@ -2189,13 +2224,19 @@ def _evaluate_candidate(ctx, c, deadline):
         return _pg_block(None, "sha", "cannot verify the production approval: another command in this call "
                                       "(%s) can move the commit it releases; run the release command on its own"
                          % moved)
-    lane = None
-    if c.kind != "git-push" and info.get("base_sha") and not lane_switched_off(root, info["base_sha"]):
-        lane = docs_only_lane(root, info["base_sha"], released)
-    if lane is not None:  # BUG-173: archive PRs and other docs-only PRs need no production approval (§8)
+    verdict, lane = (None, None)
+    if c.kind == "gh" and info.get("files") and info.get("base_sha"):  # BUG-173: only a host that lists the files
+        verdict, lane = docs_only_lane(root, info, released, deadline)
+        if verdict is not None and lane_switched_off(root, info["base_sha"], deadline):
+            verdict = None
+    if verdict == "rebase":  # QA round 3: every file is prose, but a merge commit hides what the host would land
+        return _pg_block(None, "history", "docs-only lane: every file is documentation, but the history from %s is not "
+                                          "linear (a merge commit or several merge bases); rebase the branch onto "
+                                          "origin/%s and push again" % (base, base))
+    if verdict == "docs":  # BUG-173: archive PRs and other docs-only PRs need no production approval (§8)
         if (c.bound or "").strip().lower() != released:  # QA: the head must not move between this check and the merge
-            return _pg_block(None, "sha", "docs-only lane: bind the merge to the checked commit so code cannot land "
-                                          "with it (gh: --match-head-commit %s, glab: --sha %s)" % (released, released))
+            return _pg_block(None, "sha", "docs-only lane: bind the merge to the checked commit so nothing else can "
+                                          "land with it: gh pr merge ... --match-head-commit %s" % released)
         return Decision.allow(stdout=["[karvey] prod-gate ALLOW docs-only lane into %s: %d file(s) of documentation; "
                                       "no deploy, no production approval (BUG-173) commit=%s"
                                       % (base, len(lane), released[:12])],

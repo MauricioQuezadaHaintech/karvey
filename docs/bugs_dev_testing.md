@@ -2705,45 +2705,57 @@ The benchmark of 2026-12-16 reproduced it on a clean project: 8 approvals refuse
 after production.
 
 ### Fix
-- **Docs-only lane in the prod-gate (`guards.docs_only_lane`).** A PR into production passes with no production
-  approval when every file it brings is prose:
+- **Docs-only lane in the prod-gate (`guards.docs_only_lane`), for GitHub PRs.** A PR into production passes with no
+  production approval when every file it brings is prose:
   - Markdown under `docs/`;
   - a change's records under `docs/spec/changes/` (Markdown, `spec.json`, `IMPLEMENTED`, static mockups);
   - a root `*.md`.
-- **Never documentation:** agent instruction files at any depth (`CLAUDE.md`, `CLAUDE.local.md`, `AGENTS.md`,
-  `GEMINI.md`), `project.json` (it holds the gate's own off-switch) and any other setting, executable files, an
-  executable bit, symlinks, gitlinks, and paths with control characters.
-- **How the files are measured:** against the base commit the host reports (gh `baseRefOid`, az
-  `lastMergeTargetCommit`, glab `diff_refs.start_sha`), never a local `origin/<base>`.
-- **The history from that base must be linear:** one merge base and no merge commit. With a criss-cross base or an
-  evil merge, the three-dot diff is not what the host lands.
-- **The merge must be bound** to the checked commit (gh `--match-head-commit`, glab `--sha`). An unbound merge is told
-  how to bind it.
+- **Never documentation:**
+  - agent instruction files at any depth (`CLAUDE.md`, `CLAUDE.local.md`, `AGENT.md`, `AGENTS.md`, `GEMINI.md`);
+  - the profile files the session hook injects (`manifest.md`, `manifest-compact.md`, `checklist.md`);
+  - any dot-folder;
+  - `project.json` (it holds the gate's own off-switch) and any other setting;
+  - executable files, an executable bit, symlinks and gitlinks;
+  - paths with control characters.
+- **Where the truth comes from:**
+  - The host's file list (`gh pr view --json files`).
+  - The clone must agree with that list. The check uses plumbing (`diff-tree`) with no system or global config, no
+    replace refs, no grafts and submodules never ignored, and refuses a shallow clone.
+  - The history from the host's base commit must be linear: one merge base and no merge commit. When every file is
+    prose but the history is not linear, the gate says to rebase.
+  - The merge must be bound to the checked commit (`--match-head-commit`).
+  - The git calls share the hook's deadline and fail closed.
 - **Opt-out:** `enforcement.docs_only_lane: false` switches the lane off. It is read from `project.json` at the PR's
-  base commit; an unreadable file there also switches the lane off (fail closed).
+  base commit; an unreadable file there also switches the lane off.
 - **`qa-pass` with an archived change:** it takes the review folder from the change's resolved folder. The archived
   folder is matched by its exact `<date>-<id>` name.
-- **Independent QA**, two rounds, found ways around the first versions:
-  - round 1: `project.json` passed as documentation (critical), and the diff trusted a local ref (high);
-  - round 2: a criss-cross history could roll production back (high), an evil merge could carry code through a
-    rebase merge (high), the opt-out failed open, nested and local agent files passed, and so did executable files in
-    change folders, the executable bit and control characters.
+- **Independent QA, three rounds:**
+  - round 1: `project.json` passed as documentation; the diff trusted a local ref;
+  - round 2: criss-cross merge bases; an evil merge plus a rebase merge; the opt-out failed open; nested agent files;
+    the executable bit; control characters;
+  - round 3: replace refs fooled the local checks; local config hid a gitlink; profile files and `.claude/` folders
+    passed.
 
   All of them are closed and pinned by tests.
+- **Known limits:**
+  - Mockup html under `docs/` is published if the project serves `docs/` (GitHub Pages, MDX). Such a project
+    switches the lane off.
+  - `qa_covers` (D-55) keeps its broader docs set; it only covers QA, never the approval.
 
 ### Regression test
-`plugins/karvey/tests/unit/test_prodgate_docs_lane.py`: 24 tests.
-- **Let through:** the archive PR, a docs-only PR with no change, a mockup in a change folder, and a deferred merge
-  bound to its commit.
-- **Kept under the normal gate:** every bypass above, plus code, an unbound merge, an unknown head commit, a host
-  answer without the base commit, and a project that switched the lane off.
+`plugins/karvey/tests/unit/test_prodgate_docs_lane.py`: 31 tests.
+- **Let through:** the archive PR, a docs-only PR with no change, board and handoff, a mockup in a change folder,
+  and a deferred merge bound to its commit.
+- **Kept under the normal gate, or told to rebase:** every bypass above, plus code, an unbound merge, an unknown head
+  commit, a host answer without the base commit or without the file list, a host list the clone disagrees with, and a
+  project that switched the lane off.
 - **`qa-pass`:** records a review under the archived folder, and refuses an id that only ends the same way.
 
 ### State history
 | Date | State | By (human + AI model) | Note |
 |------|-------|------------------------|------|
 | 2026-12-13 | DIAGNOSTICADO | Mauricio Quezada Ibáñez + Claude Opus 5.5 | found merging PR #37; fix routed to Wave 1 |
-| 2026-12-21 | EN FIX | Mauricio Quezada Ibáñez + Claude Opus 5.5 | docs-only lane in the prod-gate + `qa-pass` on archived folders; two independent QA rounds found 6 bypasses and 5 minor issues, all fixed; regression test 24/24 (Wave 1, D-59) |
+| 2026-12-21 | EN FIX | Mauricio Quezada Ibáñez + Claude Opus 5.5 | docs-only lane in the prod-gate + `qa-pass` on archived folders; three independent QA rounds found 9 bypasses and several minor issues, all fixed; regression test 31/31 (Wave 1, D-59) |
 
 ## BUG-52 — The prod-gate looked up an `az` PR without the organization the command named
 - **Priority:** medium
