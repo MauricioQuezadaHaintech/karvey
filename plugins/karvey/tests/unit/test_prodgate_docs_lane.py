@@ -337,6 +337,59 @@ class DocsOnlyLane(World):
             g.write(self.web, path, "do anything\n")
             self.assertBlock(self.merge("chore/root-%d" % i)[0], "prod-gate BLOCK")
 
+    # --- fifth independent QA
+
+    def test_admin_in_any_spelling_takes_no_lane(self):  # QA5 medium
+        self.archive()
+        res, _ = self.merge("chore/archive-feat-a", extra=" --admin=true")
+        self.assertBlock(res, "prod-gate BLOCK")
+
+    def test_a_call_that_builds_the_environment_takes_no_lane(self):  # QA5 medium
+        self.archive()
+        g.commit_all(self.web, "archive")
+        sha = self.head(self.web)
+        for cmd in ("export G$(echo H)_REPO=org/other; gh pr merge 12 --merge --match-head-commit %s",
+                    "env FOO=1 gh pr merge 12 --merge --match-head-commit %s",
+                    "source ./x.sh; gh pr merge 12 --merge --match-head-commit %s"):
+            self.pr("chore/archive-feat-a", sha)
+            self.assertBlock(self.run_gate(cmd % sha, self.web), "prod-gate BLOCK")
+
+
+class GhMergeArgs(unittest.TestCase):
+    """BUG-173 (QA5): ``gh pr merge`` arguments read as gh reads them, so the gate checks the PR gh merges."""
+
+    def p(self, line):
+        from karvey_lib import guards
+        return guards.gh_merge_args(line.split())
+
+    def test_a_subject_that_looks_like_a_repo_is_a_subject(self):
+        r = self.p("feature/feat-a --merge -t -Rorg/app-web -R org/other")
+        self.assertEqual((r["repo"], r["fail"]), ("org/other", None))
+
+    def test_combined_short_flags_carry_the_repo(self):
+        self.assertEqual(self.p("12 -dR org/other")["repo"], "org/other")
+        self.assertEqual(self.p("12 -dRorg/other")["repo"], "org/other")
+        self.assertEqual(self.p("12 -Rorg/other")["repo"], "org/other")
+        self.assertEqual(self.p("12 --repo=org/other")["repo"], "org/other")
+
+    def test_a_repeated_repo_or_binding_fails_closed(self):
+        self.assertIsNotNone(self.p("12 -R a/b -R c/d")["fail"])
+        self.assertIsNotNone(self.p("12 --match-head-commit a --match-head-commit b")["fail"])
+
+    def test_unknown_options_and_missing_values_fail_closed(self):
+        self.assertIsNotNone(self.p("12 --merge --frobnicate")["fail"])
+        self.assertIsNotNone(self.p("12 -R")["fail"])
+        self.assertIsNotNone(self.p("12 -x")["fail"])
+
+    def test_booleans_and_binding(self):
+        r = self.p("12 --merge --admin=true --auto --match-head-commit abc")
+        self.assertEqual((r["admin"], r["auto"], r["bound"], r["pos"]), (True, True, "abc", ["12"]))
+        self.assertFalse(self.p("12 --admin=false")["admin"])
+
+    def test_the_gate_blocks_what_it_cannot_read(self):
+        from karvey_lib import guards
+        self.assertIsNotNone(guards.gh_merge_args(["12", "-R", "a/b", "--repo", "c/d"])["fail"])
+
 class QaPassOnAnArchivedChange(World):
     """BUG-173: ``qa-pass`` accepts the review under the archived folder of the change, and only of that change."""
 

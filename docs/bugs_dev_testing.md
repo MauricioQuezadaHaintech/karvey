@@ -2742,7 +2742,17 @@ after production.
     - an attached `-R<repo>` and `GH_REPO`/`GH_HOST` made the gate read another PR;
     - `--admin` passed;
     - root files that other tools read as instructions passed (the root is now an allowlist);
-    - the commit-graph could still steer the cross-check.
+    - the commit-graph could still steer the cross-check;
+  - round 5: the attached `-R` reading from round 4 let a subject such as `-t -Rorg/x` stand in for the repo (high),
+    and combined short flags such as `-dR org/other` were never read (that gap was older than this change). Now
+    `gh pr merge` arguments are read the way gh reads them (`gh_merge_args`):
+    - values are skipped and combined flags expanded;
+    - `--flag=value` is understood;
+    - an unknown option, a missing value, or a repeated `-R` or binding fails closed;
+    - `_opt` is back as it was.
+
+    The lane also refuses `--admin` in any spelling and any call that can build gh's environment (`export`, `env`,
+    `eval`, `source`, `$(…)`, any `GH_` text).
 
   All of them are closed and pinned by tests.
 - **Known limits:**
@@ -2751,7 +2761,7 @@ after production.
   - `qa_covers` (D-55) keeps its broader docs set; it only covers QA, never the approval.
 
 ### Regression test
-`plugins/karvey/tests/unit/test_prodgate_docs_lane.py`: 35 tests.
+`plugins/karvey/tests/unit/test_prodgate_docs_lane.py`: 43 tests.
 - **Let through:** the archive PR, a docs-only PR with no change, board and handoff, a mockup in a change folder,
   and a deferred merge bound to its commit.
 - **Kept under the normal gate, or told to rebase:** every bypass above, plus code, an unbound merge, an unknown head
@@ -2763,7 +2773,7 @@ after production.
 | Date | State | By (human + AI model) | Note |
 |------|-------|------------------------|------|
 | 2026-12-13 | DIAGNOSTICADO | Mauricio Quezada Ibáñez + Claude Opus 5.5 | found merging PR #37; fix routed to Wave 1 |
-| 2026-12-21 | EN FIX | Mauricio Quezada Ibáñez + Claude Opus 5.5 | docs-only lane in the prod-gate + `qa-pass` on archived folders; four independent QA rounds found 11 bypasses and several minor issues, all fixed; regression test 35/35 (Wave 1, D-59) |
+| 2026-12-21 | EN FIX | Mauricio Quezada Ibáñez + Claude Opus 5.5 | docs-only lane in the prod-gate + `qa-pass` on archived folders; five independent QA rounds found 12 bypasses and several minor issues, all fixed; regression test 43/43 (Wave 1, D-59) |
 
 ## BUG-52 — The prod-gate looked up an `az` PR without the organization the command named
 - **Priority:** medium

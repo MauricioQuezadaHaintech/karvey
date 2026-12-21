@@ -1410,12 +1410,12 @@ _STATE_MOD = None
 class Candidate:
     """A production-merge candidate: the command, the repo it acts on and how to find its base."""
 
-    __slots__ = ("kind", "seg", "dir", "selector", "repo_arg", "dst", "src", "target", "fail", "deferred", "bound",
+    __slots__ = ("kind", "seg", "dir", "selector", "repo_arg", "dst", "src", "target", "fail", "deferred", "bound", "admin",
                  "repo_name", "org", "rest", "info")
 
     def __init__(self, kind, seg, **kw):
         self.kind, self.seg = kind, seg
-        for k in ("dir", "selector", "repo_arg", "dst", "src", "target", "fail", "deferred", "bound", "repo_name",
+        for k in ("dir", "selector", "repo_arg", "dst", "src", "target", "fail", "deferred", "bound", "admin", "repo_name",
                   "org", "rest", "info"):
             setattr(self, k, kw.get(k))
 
@@ -1440,8 +1440,6 @@ def _opt(args, *names):
                 return args[i + 1]
             if a.startswith(n + "="):
                 return a[len(n) + 1:]
-            if len(n) == 2 and n[0] == "-" and n[1] != "-" and a.startswith(n) and len(a) > 2:
-                return a[2:]  # BUG-173 QA4: gh takes -Rowner/repo attached
     return None
 
 
@@ -1489,17 +1487,93 @@ def _gh_write_method(a):
                "--input=")) for x in a)
 
 
+_GH_MERGE_VALUE = {"A": "author-email", "b": "body", "F": "body-file", "t": "subject", "R": "repo"}
+_GH_MERGE_VALUE_LONG = frozenset(_GH_MERGE_VALUE.values()) | {"match-head-commit"}
+_GH_MERGE_BOOL = {"d": "delete-branch", "m": "merge", "r": "rebase", "s": "squash", "h": "help"}
+_GH_MERGE_BOOL_LONG = frozenset(_GH_MERGE_BOOL.values()) | {"admin", "auto", "disable-auto"}
+
+
+def gh_merge_args(args):
+    """BUG-173 (QA5): the arguments of ``gh pr merge`` read as gh (pflag) reads them — values of flags that take one
+    are skipped, combined short flags (``-dR x``, ``-dRx``) are expanded, ``--flag=value`` and ``--bool=false`` are
+    understood. ``fail`` is set (fail closed) for an unknown flag, a missing value, or ``-R``/``--repo`` or
+    ``--match-head-commit`` given more than once, so the gate never checks one PR while gh merges another."""
+    out = {"pos": [], "repo": None, "bound": None, "admin": False, "auto": False, "fail": None}
+    seen = {"repo": [], "match-head-commit": []}
+    i, n = 0, len(args)
+
+    def boolean(name, val):
+        on = val is None or val.lower() not in ("false", "0", "f")
+        if name in ("admin", "auto"):
+            out[name] = out[name] or on
+
+    while i < n and not out["fail"]:
+        a = args[i]
+        if a == "--":
+            out["pos"].extend(args[i + 1:])
+            break
+        if a.startswith("--"):
+            name, eq, val = a[2:].partition("=")
+            if name in _GH_MERGE_VALUE_LONG:
+                if not eq:
+                    if i + 1 >= n:
+                        out["fail"] = "--%s without a value" % name
+                        break
+                    i += 1
+                    val = args[i]
+                if name in seen:
+                    seen[name].append(val)
+            elif name in _GH_MERGE_BOOL_LONG:
+                boolean(name, val if eq else None)
+            else:
+                out["fail"] = "unknown option --%s" % name
+        elif a.startswith("-") and len(a) > 1:
+            j = 1
+            while j < len(a):
+                ch = a[j]
+                if ch in _GH_MERGE_VALUE:
+                    val = a[j + 1:]
+                    if val.startswith("="):
+                        val = val[1:]
+                    if not val:
+                        if i + 1 >= n:
+                            out["fail"] = "-%s without a value" % ch
+                            break
+                        i += 1
+                        val = args[i]
+                    if _GH_MERGE_VALUE[ch] in seen:
+                        seen[_GH_MERGE_VALUE[ch]].append(val)
+                    break
+                if ch in _GH_MERGE_BOOL:
+                    j += 1
+                    continue
+                out["fail"] = "unknown option -%s" % ch
+                break
+        else:
+            out["pos"].append(a)
+        i += 1
+    for name, key in (("repo", "repo"), ("match-head-commit", "bound")):
+        if len(seen[name]) > 1:
+            out["fail"] = out["fail"] or "--%s given more than once" % name
+        elif seen[name]:
+            out[key] = seen[name][0]
+    if len(out["pos"]) > 1:
+        out["fail"] = out["fail"] or "more than one PR named"
+    return out
+
+
 def _gh_candidate(seg, a, env, depth=0):
     """The candidate of one ``gh`` invocation with arguments ``a`` (aliases expanded once), or None."""
     if a[:2] == ["pr", "merge"]:
-        rest = a[2:]
-        pos = _positional(rest, {"-R", "--repo", "-t", "--subject", "-b", "--body", "-F", "--body-file",
-                                 "--match-head-commit", "-A", "--author-email"})
-        sel = pos[0] if pos else None
-        repo_arg = _opt(rest, "-R", "--repo")
+        p = gh_merge_args(a[2:])  # BUG-173 QA5: gh's own rules, not a first-match scan
+        if p["fail"]:
+            return Candidate("gh", seg, dir=seg.cwd, fail="the gh pr merge arguments cannot be read safely (%s); "
+                                                         "write each option on its own" % p["fail"])
+        sel = p["pos"][0] if p["pos"] else None
+        repo_arg = p["repo"]
         return Candidate("gh", seg, dir=seg.cwd, selector=sel, repo_arg=repo_arg,
                          repo_name=repo_arg or _url_repo(sel),  # BUG-141: the PR's own repo
-                         deferred="--auto" in rest, bound=_opt(rest, "--match-head-commit"))  # BUG-48
+                         deferred=p["auto"], bound=p["bound"], admin=p["admin"])  # BUG-48
     if a[:1] == ["api"]:
         joined = " ".join(a[1:])
         m = _PULL_MERGE.search(joined)
@@ -1921,14 +1995,16 @@ def docs_only_lane(root, info, released, deadline):
     return "docs", files
 
 
-_LANE_GH_ENV = re.compile(r"\bGH_(?:REPO|HOST|ENTERPRISE_[A-Z_]+|CONFIG_DIR)\b")
+_LANE_GH_ENV = re.compile(r"GH_")
+# QA5: no lane for a call that can build or change the environment gh runs with (a name assembled at run time)
+_LANE_SHELL = re.compile(r"\$\(|`|\$\{|\b(?:export|env|eval|source|declare|typeset|set|alias)\b|(?:^|[;&|(]\s*)\.\s")
 
 
 def _lane_target_ok(ctx, c, root, info):
-    """QA4: the lane needs the PR the gate read to be the PR that is merged — no ``GH_REPO``/``GH_HOST``/``GH_CONFIG_DIR``
-    anywhere in the call (the gate's own gh does not see them), the host's URL answering to this clone, and no
-    ``--admin`` (it skips the host's required reviews and checks)."""
-    if _LANE_GH_ENV.search(ctx.payload.command or "") or "--admin" in (c.seg.argv if c.seg else []):
+    """QA4/QA5: the lane needs the PR the gate read to be the PR that is merged: no ``GH_*`` text and nothing that can
+    build or change gh's environment in the call (the gate's own gh does not see it), the host's URL answering to this
+    clone, and no ``--admin`` in any spelling (it skips the host's required reviews and checks)."""
+    if _LANE_GH_ENV.search(ctx.payload.command or "") or _LANE_SHELL.search(ctx.payload.command or "") or c.admin:
         return False
     got = _host_repo(info.get("url") or "")
     return bool(got) and clones.answers_to(str(root), got)
