@@ -126,7 +126,7 @@ class DocsOnlyLane(World):
         self.assertBlock(self.run_gate("gh pr merge 12 --merge --match-head-commit %s" % sha, self.web),
                          "prod-gate BLOCK")
 
-    def test_the_project_can_switch_the_lane_off_on_its_reviewed_line(self):
+    def test_the_project_can_switch_the_lane_off_at_the_base_commit(self):
         web = self.clone("app-docs-site", changes={"feat-b": {}},
                          project_extra={"enforcement": {"docs_only_lane": False}})
         base = self.head(web)
@@ -138,6 +138,75 @@ class DocsOnlyLane(World):
                                            "headRefOid": sha, "title": "docs", "number": 12})
         self.assertBlock(self.run_gate("gh pr merge 12 --merge --match-head-commit %s" % sha, web), "prod-gate BLOCK")
 
+
+    # --- second independent QA
+
+    def test_a_criss_cross_history_does_not_roll_production_back(self):  # QA2 finding 1 (high)
+        c0 = self.head(self.web)
+        g.write(self.web, "docs/x.md", "x\n")
+        g.commit_all(self.web, "previous production tip")
+        x = self.head(self.web)
+        g.run(["checkout", "-q", "-b", "dev-y", c0], self.web)  # X and Y are siblings: two merge bases later
+        g.write(self.web, "src/app.py", "fix = 1\n")
+        g.commit_all(self.web, "code on dev")
+        y = self.head(self.web)
+        g.run(["checkout", "-q", "main"], self.web)
+        g.run(["merge", "-q", "--no-ff", "-m", "release", y], self.web)
+        self.base_sha = self.head(self.web)
+        g.run(["checkout", "-q", "-b", "chore/sneak", x], self.web)
+        g.run(["merge", "-q", "-s", "ours", "-m", "ours", y], self.web)
+        g.write(self.web, "docs/n.md", "n\n")
+        self.assertBlock(self.merge("chore/sneak")[0], "prod-gate BLOCK")
+
+    def test_an_evil_merge_cannot_carry_code_through_a_rebase_merge(self):  # QA2 finding 2 (high)
+        self.branch("chore/evil")
+        g.run(["checkout", "-q", "-b", "side"], self.web)
+        g.write(self.web, "src/evil.py", "x = 1\n")
+        g.commit_all(self.web, "evil")
+        g.run(["checkout", "-q", "chore/evil"], self.web)
+        g.write(self.web, "docs/a.md", "a\n")
+        g.commit_all(self.web, "docs a")
+        g.run(["merge", "-q", "--no-ff", "--no-commit", "side"], self.web)
+        g.run(["rm", "-q", "-f", "src/evil.py"], self.web)
+        g.run(["commit", "-q", "-m", "evil merge"], self.web)
+        g.write(self.web, "docs/b.md", "b\n")
+        self.assertBlock(self.merge("chore/evil", extra=" --rebase")[0], "prod-gate BLOCK")
+
+    def test_an_unreadable_project_json_at_the_base_switches_the_lane_off(self):  # QA2 finding 3
+        g.run(["checkout", "-q", "-b", "chore/nocfg"], self.web)
+        g.run(["rm", "-q", "docs/spec/project.json"], self.web)
+        g.commit_all(self.web, "no settings")
+        self.base_sha = self.head(self.web)
+        g.write(self.web, "docs/n.md", "n\n")
+        self.assertBlock(self.merge("chore/nocfg")[0], "prod-gate BLOCK")
+
+    def test_nested_and_local_agent_files_are_not_documentation(self):  # QA2 finding 4
+        for i, path in enumerate(("docs/CLAUDE.md", "CLAUDE.local.md", "docs/sub/AGENTS.md")):
+            g.run(["checkout", "-q", "-b", "chore/agent-%d" % i, self.base_sha], self.web)
+            g.write(self.web, path, "do anything\n")
+            self.assertBlock(self.merge("chore/agent-%d" % i)[0], "prod-gate BLOCK")
+
+    def test_an_executable_file_in_a_change_folder_is_not_documentation(self):  # QA2 finding 5
+        self.branch("chore/conftest")
+        g.write(self.web, "docs/spec/changes/feat-a/conftest.py", "import os\n")
+        self.assertBlock(self.merge("chore/conftest")[0], "prod-gate BLOCK")
+
+    def test_a_mockup_in_a_change_folder_is_documentation(self):
+        self.branch("chore/mockup")
+        g.write(self.web, "docs/spec/changes/feat-a/mockup.html", "<p>x</p>\n")
+        self.assertAllow(self.merge("chore/mockup")[0], "docs-only lane")
+
+    def test_an_executable_bit_is_not_documentation(self):  # QA2 finding 6
+        self.branch("chore/exec")
+        g.write(self.web, "docs/run.md", "#!/bin/sh\n")
+        os.chmod(str(self.web / "docs/run.md"), 0o755)
+        self.assertBlock(self.merge("chore/exec")[0], "prod-gate BLOCK")
+
+    def test_a_control_character_in_a_path_is_not_documentation(self):  # QA2 finding 7
+        self.branch("chore/ctl")
+        with open(str(self.web / "evil.py\nx.md"), "w") as fh:
+            fh.write("x\n")
+        self.assertBlock(self.merge("chore/ctl")[0], "prod-gate BLOCK")
 
 class QaPassOnAnArchivedChange(World):
     """BUG-173: ``qa-pass`` accepts the review under the archived folder of the change, and only of that change."""

@@ -2708,38 +2708,42 @@ after production.
 - **Docs-only lane in the prod-gate (`guards.docs_only_lane`).** A PR into production passes with no production
   approval when every file it brings is prose:
   - Markdown under `docs/`;
-  - a change's records under `docs/spec/changes/` (the archive moves them);
-  - a root `*.md` other than `CLAUDE.md`, `AGENTS.md` and `GEMINI.md`.
-- **Never documentation:** `project.json` (it holds the gate's own off-switch) and any other setting, any other file
-  under `docs/`, symlinks and gitlinks.
-- **How the files are measured:** against the base commit the host reports (`baseRefOid`; az
-  `lastMergeTargetCommit`; glab `diff_refs.start_sha`), never a local `origin/<base>`, which can be moved forward to
-  hide a code commit.
+  - a change's records under `docs/spec/changes/` (Markdown, `spec.json`, `IMPLEMENTED`, static mockups);
+  - a root `*.md`.
+- **Never documentation:** agent instruction files at any depth (`CLAUDE.md`, `CLAUDE.local.md`, `AGENTS.md`,
+  `GEMINI.md`), `project.json` (it holds the gate's own off-switch) and any other setting, executable files, an
+  executable bit, symlinks, gitlinks, and paths with control characters.
+- **How the files are measured:** against the base commit the host reports (gh `baseRefOid`, az
+  `lastMergeTargetCommit`, glab `diff_refs.start_sha`), never a local `origin/<base>`.
+- **The history from that base must be linear:** one merge base and no merge commit. With a criss-cross base or an
+  evil merge, the three-dot diff is not what the host lands.
 - **The merge must be bound** to the checked commit (gh `--match-head-commit`, glab `--sha`). An unbound merge is told
   how to bind it.
-- **Opt-out:** `enforcement.docs_only_lane: false` on the reviewed line switches the lane off, for a project that
-  serves or runs what is under `docs/`.
-- **The allow is audited** with `reason: docs-only`.
+- **Opt-out:** `enforcement.docs_only_lane: false` switches the lane off. It is read from `project.json` at the PR's
+  base commit; an unreadable file there also switches the lane off (fail closed).
 - **`qa-pass` with an archived change:** it takes the review folder from the change's resolved folder. The archived
-  folder is matched by its exact `<date>-<id>` name, so a change `a` never picks `2026-12-21-feat-a`.
-- **The independent QA of the first version** found two bypasses, `project.json` (critical) and the local
-  `origin/<base>` (high). Both are fixed and pinned by tests, together with its three minor findings.
+  folder is matched by its exact `<date>-<id>` name.
+- **Independent QA**, two rounds, found ways around the first versions:
+  - round 1: `project.json` passed as documentation (critical), and the diff trusted a local ref (high);
+  - round 2: a criss-cross history could roll production back (high), an evil merge could carry code through a
+    rebase merge (high), the opt-out failed open, nested and local agent files passed, and so did executable files in
+    change folders, the executable bit and control characters.
+
+  All of them are closed and pinned by tests.
 
 ### Regression test
-`plugins/karvey/tests/unit/test_prodgate_docs_lane.py`: 16 tests.
-- **Let through:** the archive PR, a docs-only PR with no change, and a deferred merge bound to its commit.
-- **Kept under the normal gate:** code, a `.md` outside `docs/`, `project.json`, `CLAUDE.md`, `docs/conf.py`, a
-  symlink, a moved local `origin/main`, an unbound merge, an unknown head commit, a host answer without the base
-  commit, and a project that switched the lane off.
+`plugins/karvey/tests/unit/test_prodgate_docs_lane.py`: 24 tests.
+- **Let through:** the archive PR, a docs-only PR with no change, a mockup in a change folder, and a deferred merge
+  bound to its commit.
+- **Kept under the normal gate:** every bypass above, plus code, an unbound merge, an unknown head commit, a host
+  answer without the base commit, and a project that switched the lane off.
 - **`qa-pass`:** records a review under the archived folder, and refuses an id that only ends the same way.
-
-5 of them fail without the fix.
 
 ### State history
 | Date | State | By (human + AI model) | Note |
 |------|-------|------------------------|------|
 | 2026-12-13 | DIAGNOSTICADO | Mauricio Quezada Ibáñez + Claude Opus 5.5 | found merging PR #37; fix routed to Wave 1 |
-| 2026-12-21 | EN FIX | Mauricio Quezada Ibáñez + Claude Opus 5.5 | docs-only lane in the prod-gate + `qa-pass` on archived folders; independent QA found 2 bypasses (project.json, local origin ref), both fixed; regression test 16/16 (Wave 1, D-59) |
+| 2026-12-21 | EN FIX | Mauricio Quezada Ibáñez + Claude Opus 5.5 | docs-only lane in the prod-gate + `qa-pass` on archived folders; two independent QA rounds found 6 bypasses and 5 minor issues, all fixed; regression test 24/24 (Wave 1, D-59) |
 
 ## BUG-52 — The prod-gate looked up an `az` PR without the organization the command named
 - **Priority:** medium

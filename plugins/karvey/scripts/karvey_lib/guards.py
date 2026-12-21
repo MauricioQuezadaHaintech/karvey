@@ -1820,34 +1820,76 @@ def released_change(root, head, title, prefix):
     return cid, [d for d in deploying if d != cid]
 
 
-# BUG-173 (QA): what the docs-only lane lets into production with no approval. Prose only: Markdown under docs/, the
-# records of a change under docs/spec/changes/ (the archive moves them), and a root *.md other than the agent
-# instruction files. Never project.json or any other configuration the guards read (it holds the gate's off-switch).
-_LANE_FILE = re.compile(r"^(docs/(?:.+/)?[^/]+\.md|docs/spec/changes/.+|(?!(?i:claude|agents|gemini)\.md$)[^/]+\.md)$")
-_LANE_BAD_MODE = ("120000", "160000")  # a symlink or a gitlink is not documentation
+# BUG-173 (QA): what the docs-only lane lets into production with no approval. Prose only: Markdown under docs/; a
+# change's records under docs/spec/changes/ (the archive moves them): Markdown, spec.json, IMPLEMENTED, static mockups
+# (html, css, images); and a root *.md. Never project.json or any other setting the guards read (it holds the gate's
+# off-switch), nothing executable, and no agent instruction file at any depth.
+_LANE_FILE = re.compile(r"docs/(?:[^/]+/)*[^/]+\.md"
+                        r"|docs/spec/changes/(?:[^/]+/)*(?:spec\.json|IMPLEMENTED|[^/]+\.(?:html|css|png|jpe?g|svg|webp|gif))"
+                        r"|[^/]+\.md")
+_LANE_AGENT_FILE = re.compile(r"(?i)(?:claude(?:\.local)?|agents|gemini)\.md")
+_LANE_MODES = ("100644", "000000")  # a regular non-executable file, or a deletion
+_SHA40 = re.compile(r"^[0-9a-f]{40}$")
+
+
+def _lane_file_ok(path):
+    if any(ord(ch) < 32 or ord(ch) == 127 for ch in path) or not _LANE_FILE.fullmatch(path):
+        return False
+    return not _LANE_AGENT_FILE.fullmatch(path.rsplit("/", 1)[-1])
 
 
 def docs_only_lane(root, base_sha, released):
     """BUG-173: the docs-only lane (``multi-agent.md`` §8) — the files a PR brings into production when every one is
-    documentation (``_LANE_FILE``), else None. ``base_sha`` is the host's tip of the base branch, never a local ref
-    (a local ``origin/<base>`` can be moved forward to hide a code commit); both commits must be in the clone."""
-    sha = re.compile(r"^[0-9a-f]{40}$")
-    if not (isinstance(released, str) and sha.match(released) and isinstance(base_sha, str) and sha.match(base_sha)):
+    documentation (``_lane_file_ok``), else None. ``base_sha`` is the host's tip of the base branch, never a local
+    ref (a local ``origin/<base>`` can be moved forward to hide a code commit); both commits must be in the clone.
+    QA: the history from the base must be linear (one merge base, no merge commit), because with a criss-cross base
+    or an evil merge the three-dot diff is not what a host merge, squash or rebase lands."""
+    if not (isinstance(released, str) and _SHA40.match(released) and isinstance(base_sha, str)
+            and _SHA40.match(base_sha)):
         return None
-    rc, out = pj.git(["diff", "--raw", "--no-renames", "--no-abbrev", "-z", "%s...%s" % (base_sha, released)],
-                     str(root))
-    if rc != 0:
+    rc, out = pj.git(["merge-base", "--all", base_sha, released], str(root))
+    if rc != 0 or len([x for x in (out or "").split() if x]) != 1:
         return None
-    parts = (out or "").split("\0")
+    rc, out = pj.git(["rev-list", "--merges", "%s..%s" % (base_sha, released)], str(root))
+    if rc != 0 or (out or "").strip():
+        return None
+    try:  # not pj.git: its strip() would drop a trailing control character of the last path
+        cp = subprocess.run(["git", "diff", "--raw", "--no-renames", "--no-abbrev", "-z",
+                             "%s...%s" % (base_sha, released)], cwd=str(root), stdout=subprocess.PIPE,
+                            stderr=subprocess.DEVNULL, timeout=pj.GIT_TIMEOUT_S, check=False)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    if cp.returncode != 0:
+        return None
+    parts = cp.stdout.decode("utf-8", "replace").split("\0")
+    if parts and parts[-1] == "":
+        parts.pop()
+    if len(parts) % 2:
+        return None
     files = []
     for meta, path in zip(parts[0::2], parts[1::2]):
         fields = meta.lstrip(":").split()
-        if len(fields) < 2 or fields[0] in _LANE_BAD_MODE or fields[1] in _LANE_BAD_MODE:
+        if len(fields) < 2 or fields[0] not in _LANE_MODES or fields[1] not in _LANE_MODES:
             return None
-        if not _LANE_FILE.match(path):
+        if not _lane_file_ok(path):
             return None
         files.append(path)
     return files or None
+
+
+def lane_switched_off(root, base_sha):
+    """QA: ``enforcement.docs_only_lane`` as committed at the host's base commit (not a local ref the agent can
+    move). Off when it is ``false`` and also when that ``project.json`` cannot be read (fail closed)."""
+    rc, out = pj.git(["show", "%s:%s" % (base_sha, "docs/spec/project.json")], str(root))
+    if rc != 0:
+        return True
+    try:
+        data = json.loads(out)
+    except ValueError:
+        return True
+    if not isinstance(data, dict):
+        return True
+    return pj.enforcement_of(data).get("docs_only_lane") is False
 
 
 def _pg_block(change, missing, reason):
@@ -2148,8 +2190,8 @@ def _evaluate_candidate(ctx, c, deadline):
                                       "(%s) can move the commit it releases; run the release command on its own"
                          % moved)
     lane = None
-    if c.kind != "git-push" and reviewed_setting(ctx, "docs_only_lane", root) is not False:
-        lane = docs_only_lane(root, info.get("base_sha"), released)
+    if c.kind != "git-push" and info.get("base_sha") and not lane_switched_off(root, info["base_sha"]):
+        lane = docs_only_lane(root, info["base_sha"], released)
     if lane is not None:  # BUG-173: archive PRs and other docs-only PRs need no production approval (§8)
         if (c.bound or "").strip().lower() != released:  # QA: the head must not move between this check and the merge
             return _pg_block(None, "sha", "docs-only lane: bind the merge to the checked commit so code cannot land "
