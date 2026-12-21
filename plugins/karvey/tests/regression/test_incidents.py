@@ -479,6 +479,8 @@ INDEX = {
         ("unit", "test_prodgate_docs_lane.py", "GhMergeArgs.test_a_subject_that_looks_like_a_repo_is_a_subject"),
         ("unit", "test_prodgate_docs_lane.py", "GhMergeArgs.test_combined_short_flags_carry_the_repo"),
         ("unit", "test_prodgate_docs_lane.py", "GhMergeArgs.test_a_repeated_repo_or_binding_fails_closed"),
+        ("unit", "test_prodgate_docs_lane.py", "DocsOnlyLane.test_gh_repo_on_the_command_is_the_repo_the_gate_reads"),
+        ("unit", "test_prodgate_docs_lane.py", "DocsOnlyLane.test_a_call_that_steers_gh_is_blocked_even_off_the_lane"),
         ("unit", "test_prodgate_docs_lane.py", "QaPassOnAnArchivedChange.test_the_review_under_the_archived_folder_is_recorded"),
         ("unit", "test_prodgate_docs_lane.py", "QaPassOnAnArchivedChange.test_another_id_ending_the_same_way_is_not_that_change"),
     ],

@@ -1498,13 +1498,13 @@ def gh_merge_args(args):
     are skipped, combined short flags (``-dR x``, ``-dRx``) are expanded, ``--flag=value`` and ``--bool=false`` are
     understood. ``fail`` is set (fail closed) for an unknown flag, a missing value, or ``-R``/``--repo`` or
     ``--match-head-commit`` given more than once, so the gate never checks one PR while gh merges another."""
-    out = {"pos": [], "repo": None, "bound": None, "admin": False, "auto": False, "fail": None}
+    out = {"pos": [], "repo": None, "bound": None, "admin": False, "auto": False, "help": False, "fail": None}
     seen = {"repo": [], "match-head-commit": []}
     i, n = 0, len(args)
 
     def boolean(name, val):
         on = val is None or val.lower() not in ("false", "0", "f")
-        if name in ("admin", "auto"):
+        if name in ("admin", "auto", "help"):
             out[name] = out[name] or on
 
     while i < n and not out["fail"]:
@@ -1545,6 +1545,10 @@ def gh_merge_args(args):
                         seen[_GH_MERGE_VALUE[ch]].append(val)
                     break
                 if ch in _GH_MERGE_BOOL:
+                    if a[j + 1:j + 2] == "=":  # -d=false: a value for this boolean ends the word
+                        boolean(_GH_MERGE_BOOL[ch], a[j + 2:])
+                        break
+                    boolean(_GH_MERGE_BOOL[ch], None)
                     j += 1
                     continue
                 out["fail"] = "unknown option -%s" % ch
@@ -1566,6 +1570,8 @@ def _gh_candidate(seg, a, env, depth=0):
     """The candidate of one ``gh`` invocation with arguments ``a`` (aliases expanded once), or None."""
     if a[:2] == ["pr", "merge"]:
         p = gh_merge_args(a[2:])  # BUG-173 QA5: gh's own rules, not a first-match scan
+        if p["help"] and not p["fail"]:
+            return None  # gh only prints the help
         if p["fail"]:
             return Candidate("gh", seg, dir=seg.cwd, fail="the gh pr merge arguments cannot be read safely (%s); "
                                                          "write each option on its own" % p["fail"])
@@ -1667,6 +1673,29 @@ def implicit_push_dests(ctx, t, head):
     return [], "a push destination that cannot be resolved (%s)" % up
 
 
+# BUG-173 (QA6): what makes gh act on another repo or host than the one the gate's own gh reads
+# (GH_TOKEN and the like change the credential, not the target; GH_REPO is read as the repo instead)
+_GH_STEER = re.compile(r"^(?:GH_HOST|GH_CONFIG_DIR|GH_ENTERPRISE_.*|GIT_DIR|GIT_WORK_TREE|GIT_CONFIG.*|XDG_CONFIG_HOME|"
+                       r"HOME)$")
+_ENV_BUILTINS = frozenset({"export", "declare", "typeset", "local", "readonly", "set", "unset", "source", ".", "eval",
+                           "alias", "cd", "pushd", "popd"})
+
+
+def _gh_env_steered(ctx, seg):
+    """Why a ``gh pr merge`` cannot be tied to the PR the gate reads, or None. Parsed words (quotes removed), not text:
+    a sensitive assignment on the command itself (``GH_REPO`` is read as the repo instead), or any other command in
+    the call that changes the shell's environment or directory (``export``, ``source``, ``eval``…), including inside a
+    function body."""
+    bad = sorted(k for k in seg.assignments if _GH_STEER.match(k))
+    if bad:
+        return "the call sets %s for gh, so the PR it merges cannot be verified; run gh pr merge without it" % ", ".join(bad)
+    for other in ctx.parsed.segments:
+        if other is not seg and other.argv0 in _ENV_BUILTINS and other.argv0 not in ("cd", "pushd", "popd"):
+            return ("the call runs %s next to gh pr merge, which can change the environment gh runs with; run gh pr "
+                    "merge on its own" % other.argv0)
+    return None
+
+
 def prod_candidates(ctx):
     """Every production-merge candidate segment of the command (§3.4)."""
     out = []
@@ -1683,6 +1712,12 @@ def prod_candidates(ctx):
             continue
         if seg.argv0 == "gh":
             c = _gh_candidate(seg, a, ctx.env)
+            if c is not None and c.kind == "gh" and not c.fail:
+                why = _gh_env_steered(ctx, seg)
+                if why:  # BUG-173 QA6: gh would act on another repo or host than the one the gate reads
+                    c = Candidate("gh", seg, dir=seg.cwd, fail=why)
+                elif seg.assignments.get("GH_REPO") and not c.repo_arg:
+                    c.repo_arg = c.repo_name = seg.assignments["GH_REPO"]  # gh reads it when -R is absent
             if c is not None:
                 out.append(c)
         elif seg.argv0 == "az" and a[:3] == ["repos", "pr", "update"]:
@@ -1995,16 +2030,11 @@ def docs_only_lane(root, info, released, deadline):
     return "docs", files
 
 
-_LANE_GH_ENV = re.compile(r"GH_")
-# QA5: no lane for a call that can build or change the environment gh runs with (a name assembled at run time)
-_LANE_SHELL = re.compile(r"\$\(|`|\$\{|\b(?:export|env|eval|source|declare|typeset|set|alias)\b|(?:^|[;&|(]\s*)\.\s")
-
-
 def _lane_target_ok(ctx, c, root, info):
-    """QA4/QA5: the lane needs the PR the gate read to be the PR that is merged: no ``GH_*`` text and nothing that can
-    build or change gh's environment in the call (the gate's own gh does not see it), the host's URL answering to this
-    clone, and no ``--admin`` in any spelling (it skips the host's required reviews and checks)."""
-    if _LANE_GH_ENV.search(ctx.payload.command or "") or _LANE_SHELL.search(ctx.payload.command or "") or c.admin:
+    """QA4-QA6: the lane needs the PR the gate read to be the PR that is merged (``_gh_env_steered`` already refused
+    any call that steers gh's repo or environment), the host's URL answering to this clone, and no ``--admin`` in any
+    spelling (it skips the host's required reviews and checks)."""
+    if c.admin:
         return False
     got = _host_repo(info.get("url") or "")
     return bool(got) and clones.answers_to(str(root), got)

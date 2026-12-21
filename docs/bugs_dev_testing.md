@@ -2751,8 +2751,18 @@ after production.
     - an unknown option, a missing value, or a repeated `-R` or binding fails closed;
     - `_opt` is back as it was.
 
-    The lane also refuses `--admin` in any spelling and any call that can build gh's environment (`export`, `env`,
-    `eval`, `source`, `$(…)`, any `GH_` text).
+    The lane also refuses `--admin` in any spelling;
+  - round 6: the parser matches gh 2.101. It found an older gap in the whole gate, not only the lane:
+    `GH_REPO=org/prod gh pr merge 12`, or an `export` before it, made the gate read the local PR while gh merged
+    another repo's PR.
+    - `GH_REPO` on the command is now read as the repo, the way gh reads it.
+    - These on the command fail closed: `GH_HOST`, `GH_CONFIG_DIR`, `GH_ENTERPRISE_*`, `GIT_DIR`, `GIT_WORK_TREE`,
+      `GIT_CONFIG*`, `XDG_CONFIG_HOME` and `HOME`.
+    - So does any `export`, `declare`, `set`, `source`, `eval` or `alias` elsewhere in the call, function bodies
+      included.
+    - Parsed words are checked, not text, so quoting tricks do not hide them and words in a merge message no longer
+      knock a docs PR out of the lane.
+    - `gh pr merge --help` is not a merge, and `-d=false` is read.
 
   All of them are closed and pinned by tests.
 - **Known limits:**
@@ -2761,7 +2771,7 @@ after production.
   - `qa_covers` (D-55) keeps its broader docs set; it only covers QA, never the approval.
 
 ### Regression test
-`plugins/karvey/tests/unit/test_prodgate_docs_lane.py`: 43 tests.
+`plugins/karvey/tests/unit/test_prodgate_docs_lane.py`: 47 tests.
 - **Let through:** the archive PR, a docs-only PR with no change, board and handoff, a mockup in a change folder,
   and a deferred merge bound to its commit.
 - **Kept under the normal gate, or told to rebase:** every bypass above, plus code, an unbound merge, an unknown head
@@ -2773,7 +2783,7 @@ after production.
 | Date | State | By (human + AI model) | Note |
 |------|-------|------------------------|------|
 | 2026-12-13 | DIAGNOSTICADO | Mauricio Quezada Ibáñez + Claude Opus 5.5 | found merging PR #37; fix routed to Wave 1 |
-| 2026-12-21 | EN FIX | Mauricio Quezada Ibáñez + Claude Opus 5.5 | docs-only lane in the prod-gate + `qa-pass` on archived folders; five independent QA rounds found 12 bypasses and several minor issues, all fixed; regression test 43/43 (Wave 1, D-59) |
+| 2026-12-21 | EN FIX | Mauricio Quezada Ibáñez + Claude Opus 5.5 | docs-only lane in the prod-gate + `qa-pass` on archived folders; six independent QA rounds found 13 bypasses (one older than the change, in the whole gate) and several minor issues, all fixed; regression test 47/47 (Wave 1, D-59) |
 
 ## BUG-52 — The prod-gate looked up an `az` PR without the organization the command named
 - **Priority:** medium

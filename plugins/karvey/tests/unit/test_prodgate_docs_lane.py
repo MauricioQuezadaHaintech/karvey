@@ -321,10 +321,15 @@ class DocsOnlyLane(World):
                          "prod-gate BLOCK")
         self.assertTrue(any(c[0][:6] == ["gh", "pr", "view", "12", "-R", "other/prod"] for c in self.calls),
                         self.calls)  # the gate reads the PR the command merges (-R attached)
-        for cmd in ("GH_REPO=other/prod gh pr merge 12 --merge --match-head-commit %s",
-                    "export GH_HOST=evil.example; gh pr merge 12 --merge --match-head-commit %s"):
-            self.pr("chore/archive-feat-a", sha)
-            self.assertBlock(self.run_gate(cmd % sha, self.web), "prod-gate BLOCK")
+        self.calls.clear()
+        self.cli = [x for x in self.cli if x[0] != ("gh", "pr", "view")]  # only the other repo's (realistic) answer
+        self.assertBlock(self.run_gate("GH_REPO=other/prod gh pr merge 12 --merge --match-head-commit %s" % sha,
+                                       self.web), "prod-gate BLOCK")
+        self.assertTrue(any(c[0][:6] == ["gh", "pr", "view", "12", "-R", "other/prod"] for c in self.calls),
+                        self.calls)  # GH_REPO is the repo gh merges, so it is the repo the gate reads
+        self.pr("chore/archive-feat-a", sha)
+        self.assertBlock(self.run_gate("export GH_HOST=evil.example; gh pr merge 12 --merge --match-head-commit %s"
+                                       % sha, self.web), "prod-gate BLOCK")
 
     def test_admin_merge_takes_no_lane(self):  # QA4 L2
         self.archive()
@@ -349,11 +354,39 @@ class DocsOnlyLane(World):
         g.commit_all(self.web, "archive")
         sha = self.head(self.web)
         for cmd in ("export G$(echo H)_REPO=org/other; gh pr merge 12 --merge --match-head-commit %s",
-                    "env FOO=1 gh pr merge 12 --merge --match-head-commit %s",
+                    "eval x=1; gh pr merge 12 --merge --match-head-commit %s",
                     "source ./x.sh; gh pr merge 12 --merge --match-head-commit %s"):
             self.pr("chore/archive-feat-a", sha)
             self.assertBlock(self.run_gate(cmd % sha, self.web), "prod-gate BLOCK")
 
+
+    # --- sixth independent QA
+
+    def test_gh_repo_on_the_command_is_the_repo_the_gate_reads(self):  # QA6 high (normal gate too)
+        self.archive()
+        g.commit_all(self.web, "archive")
+        sha = self.head(self.web)
+        self.pr("chore/archive-feat-a", sha)
+        self.run_gate("GH_REPO=org/prod-app gh pr merge 12 --merge --match-head-commit %s" % sha, self.web)
+        self.assertTrue(any(c[0][:6] == ["gh", "pr", "view", "12", "-R", "org/prod-app"] for c in self.calls),
+                        self.calls)
+
+    def test_a_call_that_steers_gh_is_blocked_even_off_the_lane(self):  # QA6 high + medium
+        for cmd in ("export GH_REPO=org/prod-app; gh pr merge 12 --merge",
+                    "ex\\port G\\H_REPO=org/prod-app; gh pr merge 12 --merge",
+                    "GH_HOST=evil.example gh pr merge 12 --merge",
+                    "GIT_DIR=/other/.git gh pr merge 12 --merge",
+                    "f(){ export GH_REPO=x; }; f; gh pr merge 12 --merge"):
+            self.gh_pr("dev", "feature/feat-a", self.head(self.web))
+            self.assertBlock(self.run_gate(cmd, self.web), "prod-gate BLOCK")
+
+    def test_words_in_the_merge_message_do_not_knock_a_docs_pr_out_of_the_lane(self):  # QA6 low
+        self.archive()
+        res, _ = self.merge("chore/archive-feat-a", extra=' -t "docs: set up env and source notes"')
+        self.assertAllow(res, "docs-only lane")
+
+    def test_help_is_not_a_merge(self):  # QA6 low
+        self.assertAllow(self.run_gate("gh pr merge 12 --help", self.web))
 
 class GhMergeArgs(unittest.TestCase):
     """BUG-173 (QA5): ``gh pr merge`` arguments read as gh reads them, so the gate checks the PR gh merges."""
@@ -385,6 +418,8 @@ class GhMergeArgs(unittest.TestCase):
         r = self.p("12 --merge --admin=true --auto --match-head-commit abc")
         self.assertEqual((r["admin"], r["auto"], r["bound"], r["pos"]), (True, True, "abc", ["12"]))
         self.assertFalse(self.p("12 --admin=false")["admin"])
+        r = self.p("12 -d=false --merge")
+        self.assertEqual((r["fail"], r["pos"]), (None, ["12"]))
 
     def test_the_gate_blocks_what_it_cannot_read(self):
         from karvey_lib import guards
