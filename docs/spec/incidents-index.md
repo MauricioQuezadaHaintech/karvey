@@ -4,7 +4,7 @@ Project-wide view of every `BUG-NN` (`plugins/karvey/skills/karvey/rules/inciden
 project has a single repo, so every incident lives in `docs/bugs_dev_testing.md` (repo `karvey`). Update
 the state here on every transition recorded there.
 
-Last updated: 2026-12-14 (Karvey 14, Wave 0 closed: 3.13.5 with BUG-169..171; BUG-172 RESUELTO with `workflow_run`; BUG-52 RESUELTO (fixed by BUG-141, PR #27 superseded); BUG-173 DIAGNOSTICADO; five changes archived)
+Last updated: 2026-12-21 (Karvey 14, Wave 1: BUG-173 EN FIX — the prod-gate's docs-only lane, with its regression test; Wave 0 closed with 3.13.5, BUG-52 and BUG-172 RESUELTO)
 
 | BUG | Repo | Priority | Title | Change / finding | Current state | Regression test | Fix planned in |
 |-----|------|----------|-------|------------------|---------------|-----------------|----------------|
@@ -95,15 +95,15 @@ Last updated: 2026-12-14 (Karvey 14, Wave 0 closed: 3.13.5 with BUG-169..171; BU
 | BUG-170 | karvey | high | A session opened before a plugin update could not approve a release proposal (forged or corrupt) | field report | RESUELTO | plugins/karvey/tests/unit/test_release_proposal.py (indexed in plugins/karvey/tests/regression/test_incidents.py) | hotfix/3.13.5 (from PR #34) |
 | BUG-171 | karvey | high | The CI tests job could not install python 3.9 on ubuntu-latest (26.04) | field report (CI of PR #35) | RESUELTO | plugins/karvey/tests/unit/test_ci_workflow.py (indexed in plugins/karvey/tests/regression/test_incidents.py) | hotfix/3.13.5 |
 | BUG-172 | karvey | medium | The workflow that closes external PRs stopped starting (GitHub blocks pull_request_target by default since 2026-12-02) | field report (CI of PR #35) | RESUELTO | plugins/karvey/tests/unit/test_ci_workflow.py (indexed in plugins/karvey/tests/regression/test_incidents.py) | PR #38 + PR #40 (workflow_run) |
-| BUG-173 | karvey | medium | An archive PR cannot pass the prod-gate (archived folder unknown to the gate and to qa-pass) | field report (PR #37) | DIAGNOSTICADO | to be written with the fix | — |
+| BUG-173 | karvey | medium | An archive PR cannot pass the prod-gate (archived folder unknown to the gate and to qa-pass) | field report (PR #37) | EN FIX | `test_prodgate_docs_lane.py` | — |
 
 ## Summary by state
 
 | State | Count | BUGs |
 |-------|-------|------|
 | DETECTADO | 0 | — |
-| DIAGNOSTICADO | 1 | BUG-173 |
-| EN FIX | 0 | — |
+| DIAGNOSTICADO | 0 | — |
+| EN FIX | 1 | BUG-173 |
 | RESUELTO | 87 | BUG-01 .. BUG-52, BUG-138 .. BUG-172 |
 | REABIERTO | 0 | — |
 

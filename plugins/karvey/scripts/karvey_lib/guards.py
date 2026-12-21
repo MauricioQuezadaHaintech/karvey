@@ -1814,6 +1814,24 @@ def released_change(root, head, title, prefix):
     return cid, [d for d in deploying if d != cid]
 
 
+def docs_only_lane(root, base, released):
+    """BUG-173: the docs-only lane (``multi-agent.md`` §8) — the files a release brings into ``base`` when every one
+    is documentation (``docs/**`` or a root ``*.md``, the D-55 set), else None. Measured as
+    ``git diff origin/<base>...<released>``: a stale ``origin/<base>`` only widens the diff, so it can block, never
+    let code through; a commit or ref that is not here gives None (the normal gate applies)."""
+    if not (isinstance(released, str) and re.match(r"^[0-9a-f]{40}$", released)) or not base:
+        return None
+    rc, out = pj.git(["diff", "--name-only", "--no-renames", "refs/remotes/origin/%s...%s" % (base, released)],
+                     str(root))
+    if rc != 0:
+        return None
+    files = [f for f in (out or "").splitlines() if f.strip()]
+    docs = state_tool().DOCS_ONLY
+    if not files or not all(docs.match(f) for f in files):
+        return None
+    return files
+
+
 def _pg_block(change, missing, reason):
     return Decision.block("[karvey] prod-gate BLOCK change=%s missing=%s reason=%s" % (change or "?", missing, reason),
                           record={"reason": reason, "change": change, "missing": missing})
@@ -2111,6 +2129,14 @@ def _evaluate_candidate(ctx, c, deadline):
         return _pg_block(None, "sha", "cannot verify the production approval: another command in this call "
                                       "(%s) can move the commit it releases; run the release command on its own"
                          % moved)
+    if c.kind != "git-push" and not (c.deferred and (c.bound or "").strip().lower() != released):  # BUG-48; a PR only
+        lane = docs_only_lane(root, base, released)
+        if lane is not None:  # BUG-173: archive PRs and other docs-only PRs need no production approval (§8)
+            return Decision.allow(stdout=["[karvey] prod-gate ALLOW docs-only lane into %s: %d file(s), all under "
+                                          "docs/ or a root *.md; no deploy, no production approval (BUG-173) "
+                                          "commit=%s" % (base, len(lane), released[:12])],
+                                  record={"reason": "docs-only", "branch": base, "sha": released,
+                                          "files": len(lane)}, audit=True)
     cid, others = released_change(root, head, title, prefix)
     if cid is None and c.kind != "git-push":
         owned = _owner_release(ctx, c, root, head, title, prefix, released, base)

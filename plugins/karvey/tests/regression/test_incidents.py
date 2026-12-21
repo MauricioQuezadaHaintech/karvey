@@ -1,4 +1,4 @@
-"""Regression index BUG-05..BUG-51, BUG-138..BUG-172 (architecture §6.4, REQ-W1-107, E1.F14.T3).
+"""Regression index BUG-05..BUG-51, BUG-138..BUG-173 (architecture §6.4, REQ-W1-107, E1.F14.T3).
 
 Each incident names the check that proves its fix. This file does not re-run those checks' own suites (CI
 runs them: the unit suite, the guard tables, test-hooks.sh and the node page tests). It fails when:
@@ -453,6 +453,13 @@ INDEX = {
         ("unit", "test_ci_workflow.py", "NoPullRequestTarget.test_external_prs_are_closed_on_a_schedule"),
         ("unit", "test_ci_workflow.py", "NoPullRequestTarget.test_a_pr_is_commented_once_and_one_failure_does_not_stop_the_rest"),
         ("unit", "test_ci_workflow.py", "PinnedActions.test_every_uses_is_a_full_sha"),
+    ],
+    "BUG-173": [  # field report: an archive or other docs-only PR could not pass the prod-gate
+        ("unit", "test_prodgate_docs_lane.py", "DocsOnlyLane.test_the_archive_pr_passes_without_a_production_approval"),
+        ("unit", "test_prodgate_docs_lane.py", "DocsOnlyLane.test_a_docs_only_pr_with_no_change_passes"),
+        ("unit", "test_prodgate_docs_lane.py", "DocsOnlyLane.test_code_in_the_archive_pr_keeps_the_normal_gate"),
+        ("unit", "test_prodgate_docs_lane.py", "DocsOnlyLane.test_a_markdown_file_outside_docs_is_not_documentation"),
+        ("unit", "test_prodgate_docs_lane.py", "QaPassOnAnArchivedChange.test_the_review_under_the_archived_folder_is_recorded"),
     ],
 }
 AUTOMATED = {"lint", "table", "unit", "node", "hooks"}

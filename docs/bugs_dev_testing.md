@@ -2677,7 +2677,7 @@ Both are indexed in `plugins/karvey/tests/regression/test_incidents.py`.
 - **Detected:** 2026-12-13 (PR #37) · **Component:** prod-gate (`karvey_lib/guards.py` `released_change`), `karvey-state.py qa-pass`
 - **Change / origin:** field report — Karvey 14, Wave 0 (TSK-13746)
 - **Tracker:** TSK-13789
-- **Current state:** DIAGNOSTICADO
+- **Current state:** EN FIX
 
 ### Reproduction
 Archive a released change on `chore/archive-{id}` as `karvey-archive` says, open its PR and merge it.
@@ -2691,23 +2691,44 @@ Archive a released change on `chore/archive-{id}` as `karvey-archive` says, open
 - Expected: the archive lane (`karvey-archive` step 8, docs only, no deploy) is recognised, and its QA can be recorded.
 
 ### Root cause
-The prod-gate and `qa-pass` know only live change folders. The archive step moves the folder before its PR is
-merged, and the gate has no rule for the archive lane.
+The rules define a docs-only lane (`multi-agent.md` §8, `karvey-deploy` step 0, `karvey-archive` step 8): a PR that
+touches only documentation runs light CI, never deploys and needs no production approval. The prod-gate never
+implemented that lane. It always looked for the change being released:
+- from the `feature/<id>` head branch;
+- from a `[Deploy] <id>` title;
+- or from the only change in `deploying`.
+
+On `chore/archive-<id>` the folder has already moved under `archive/`, and a day-close PR names no change, so the
+gate blocked both. `qa-pass` had a second, smaller gap: it built the review folder from the live path only.
+
+The benchmark of 2026-12-16 reproduced it on a clean project: 8 approvals refused and 42 % of the exchanges spent
+after production.
 
 ### Fix
-To be decided in Wave 1. The likely shape has two parts:
-- the gate recognises `chore/archive-{id}` and the archived folder;
-- `qa-pass` accepts `docs/spec/changes/archive/<date>-<id>/qa/`.
-
-Until then, the human merges the archive PR. PR #37 was merged by the owner.
+- **Docs-only lane in the prod-gate (`guards.docs_only_lane`).** A PR into production passes when every file it
+  brings is documentation: `docs/**` or a root `*.md`, the same set D-55 uses for QA.
+  - The files are measured with `git diff --name-only origin/<production>...<head>`. A stale `origin/<production>`
+    only widens that diff, so it can block but never lets code through.
+  - These keep the normal gate: any other file (a `SKILL.md` under `plugins/` counts as behaviour, not
+    documentation), a head commit that is not in the clone, a deferred merge not bound to the commit (BUG-48), and a
+    direct `git push`.
+  - The allow is audited with `reason: docs-only`.
+- **`qa-pass` with an archived change.** It takes the review folder from the change's resolved folder, archived
+  included.
 
 ### Regression test
-To be written with the fix: an archive PR resolves its change and its QA.
+`plugins/karvey/tests/unit/test_prodgate_docs_lane.py`: 8 tests.
+- The lane lets through the archive PR and a docs-only PR with no change.
+- The lane refuses code, a `.md` outside `docs/`, an unknown head commit and an unbound deferred merge.
+- `qa-pass` records a review under an archived folder.
+
+4 of them fail without the fix.
 
 ### State history
 | Date | State | By (human + AI model) | Note |
 |------|-------|------------------------|------|
 | 2026-12-13 | DIAGNOSTICADO | Mauricio Quezada Ibáñez + Claude Opus 5.5 | found merging PR #37; fix routed to Wave 1 |
+| 2026-12-21 | EN FIX | Mauricio Quezada Ibáñez + Claude Opus 5.5 | docs-only lane in the prod-gate + `qa-pass` on archived folders; regression test 8/8 (Wave 1, D-59) |
 
 ## BUG-52 — The prod-gate looked up an `az` PR without the organization the command named
 - **Priority:** medium

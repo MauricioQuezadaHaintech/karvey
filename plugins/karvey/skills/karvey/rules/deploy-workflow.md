@@ -100,7 +100,7 @@ If the change touches several repos, apply the flow in **each one**, respecting 
 ## Hotfixes and documentation-only PRs
 
 - **Hotfix:** same flow, faster — but the PR must carry the fix + `BUG-NN` + regression test together (`multi-agent.md` §7).
-- **Docs-only PR** (only `docs/**`, `*.md`, `spec.json`): light CI (spec lint) instead of build/test/deploy; merged by `project.json:docs_pr.merged_by`; never triggers a deploy (`multi-agent.md` §8).
+- **Docs-only PR** (only `docs/**` and root `*.md`): light CI (spec lint) instead of build/test/deploy; merged by `project.json:docs_pr.merged_by`; never triggers a deploy (`multi-agent.md` §8).
 
 ## Management
 

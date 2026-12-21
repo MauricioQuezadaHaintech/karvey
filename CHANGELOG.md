@@ -4,7 +4,10 @@ Format based on [Keep a Changelog](https://keepachangelog.com/) + human/AI trace
 
 ## [Unreleased]
 
+- No project upgrade needed: the prod-gate gains the docs-only lane the rules already described; no project file or setting changes.
+
 ### Fixed
+- BUG-173 — an archive PR, and any other PR that touches only `docs/**` and root `*.md`, passes the prod-gate through the docs-only lane (`multi-agent.md` §8): no deploy and no production approval, measured as `git diff origin/<production>...<head>`; any other file, a head commit that is not in the clone, or a deferred merge not bound to the commit keep the normal gate. `qa-pass` accepts the review under an archived change folder.
 - BUG-52 — regression test for the `az repos pr update --org` lookup of the prod-gate (the fix itself reached main with BUG-141); PR #27 closed as superseded.
 - BUG-172 — external PRs are closed again: since 2026-12-02 GitHub blocks `pull_request_target` by default on public repositories, so `close-external-prs` now runs when the CI workflow completes on any PR (`workflow_run`) and hourly on a schedule as a fallback (the schedule alone never fired) (base-repo context, never a PR's code) and closes PRs whose author is not owner, member or collaborator; `actions/github-script` pinned to v9.0.0 by commit SHA. Tests keep every workflow off `pull_request_target` and every action pinned by SHA.
 

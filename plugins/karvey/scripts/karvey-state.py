@@ -1379,7 +1379,7 @@ def cmd_qa_pass(args, root):
         sha = resolve_commit(root, args.sha or "HEAD")
         if sha is None:
             raise Usage("--sha %r is not a commit of this repository" % args.sha)
-    qa_dir = os.path.join("docs", "spec", "changes", args.change, "qa")
+    qa_dir = os.path.normpath(os.path.join(os.path.dirname(rel(root, change_spec_path(root, args.change))), "qa"))  # BUG-173
     review = os.path.normpath(args.review or "")
     try:
         if os.path.isabs(review):

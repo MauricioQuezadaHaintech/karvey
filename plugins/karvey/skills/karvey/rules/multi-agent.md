@@ -102,13 +102,13 @@ A production defect that must be fixed now (including one discovered during an E
 
 ## 8. Documentation-only PRs
 
-PRs that only touch docs/specs (`docs/**`, `*.md`, `spec.json`) are not exempt from CI, but they run a **light CI**: spec lint (valid JSON in every `spec.json`, required fields present, `links`/`inputs`/`decisions` well-formed, markdown links not broken). Build/test/deploy jobs are skipped by path filter. `project.json:docs_pr` declares who merges them:
+PRs that only touch docs/specs (`docs/**` and root `*.md`; a `*.md` elsewhere, such as a skill, is behaviour) are not exempt from CI, but they run a **light CI**: spec lint (valid JSON in every `spec.json`, required fields present, `links`/`inputs`/`decisions` well-formed, markdown links not broken). Build/test/deploy jobs are skipped by path filter. `project.json:docs_pr` declares who merges them:
 
 ```json
 "docs_pr": { "ci": "spec-lint", "merged_by": "{name or role}" }
 ```
 
-A docs-only PR never triggers a deploy.
+A docs-only PR never triggers a deploy and needs no production approval: the prod-gate measures the PR with `git diff --name-only origin/<production>...<head>` and lets it through when every file is documentation (BUG-173). This is how an archive PR (`karvey-archive` step 8) reaches production. One code file, a head commit missing from the clone, or a deferred merge not bound to its commit put the PR back under the normal gate.
 
 ## 9. Agent environment readiness
 
