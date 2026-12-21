@@ -2762,7 +2762,16 @@ after production.
       included.
     - Parsed words are checked, not text, so quoting tricks do not hide them and words in a merge message no longer
       knock a docs PR out of the lane.
-    - `gh pr merge --help` is not a merge, and `-d=false` is read.
+    - `gh pr merge --help` is not a merge, and `-d=false` is read;
+  - round 7: the docs-only lane now requires `gh pr merge` to be the only command of the call, with no wrapper
+    and no assignment other than a credential. Before this, a file write in the same call (`printf … >>
+    .git/config; gh pr merge …`) could change the remote gh resolves.
+    - These next to gh pr merge now fail closed: `trap`, `read`, `printf -v`, `mapfile`, a bare assignment of a
+      sensitive variable, `GIT_COMMON_DIR`, `PATH`, and `set -a`.
+    - `set -e`, `set -euo pipefail` and `export` of a harmless name are allowed again; round 6 had blocked them.
+    - Round 7 also found commands the shell parser never sees as a merge (`env -S '…'`, `bash <<< '…'`, a function
+      that runs `gh "$@"`, `$g pr merge`). That gap is older than this change and affects the whole gate, so it is
+      tracked as BUG-174.
 
   All of them are closed and pinned by tests.
 - **Known limits:**
@@ -2771,7 +2780,7 @@ after production.
   - `qa_covers` (D-55) keeps its broader docs set; it only covers QA, never the approval.
 
 ### Regression test
-`plugins/karvey/tests/unit/test_prodgate_docs_lane.py`: 47 tests.
+`plugins/karvey/tests/unit/test_prodgate_docs_lane.py`: 50 tests.
 - **Let through:** the archive PR, a docs-only PR with no change, board and handoff, a mockup in a change folder,
   and a deferred merge bound to its commit.
 - **Kept under the normal gate, or told to rebase:** every bypass above, plus code, an unbound merge, an unknown head
@@ -2783,7 +2792,7 @@ after production.
 | Date | State | By (human + AI model) | Note |
 |------|-------|------------------------|------|
 | 2026-12-13 | DIAGNOSTICADO | Mauricio Quezada Ibáñez + Claude Opus 5.5 | found merging PR #37; fix routed to Wave 1 |
-| 2026-12-21 | EN FIX | Mauricio Quezada Ibáñez + Claude Opus 5.5 | docs-only lane in the prod-gate + `qa-pass` on archived folders; six independent QA rounds found 13 bypasses (one older than the change, in the whole gate) and several minor issues, all fixed; regression test 47/47 (Wave 1, D-59) |
+| 2026-12-21 | EN FIX | Mauricio Quezada Ibáñez + Claude Opus 5.5 | docs-only lane in the prod-gate + `qa-pass` on archived folders; seven independent QA rounds found 14 bypasses (one older than the change, in the whole gate) and several minor issues, all fixed; regression test 50/50 (Wave 1, D-59); the parser gap found in round 7 is BUG-174 |
 
 ## BUG-52 — The prod-gate looked up an `az` PR without the organization the command named
 - **Priority:** medium
@@ -2820,3 +2829,32 @@ dropped from the `az` candidate, green on main). Indexed in `plugins/karvey/test
 | 2026-09-28 | DETECTADO | Mauricio Quezada Ibáñez / Claude Opus 5.5 | blocked the completion of an `az` PR into an integration branch |
 | 2026-09-29 | DIAGNOSTICADO | Mauricio Quezada Ibáñez / Claude Opus 5.5 | root cause above; fix on PR #27 (not merged) |
 | 2026-12-14 | RESUELTO | Mauricio Quezada Ibáñez + Claude Opus 5.5 | fixed on main by BUG-141 (a9cd831); PR #27 closed as superseded; regression test ported |
+
+## BUG-174 — The shell parser does not see some ways of running gh pr merge
+- **Priority:** medium
+- **Detected:** 2026-12-21 (seventh QA round of BUG-173, PR #42) · **Component:** plugins/karvey/scripts/karvey_lib/shellparse.py, guards.py (`prod_candidates`)
+- **Change / origin:** field report — independent QA of PR #42; Karvey 14, Wave 1
+- **Tracker:** see Tarien (Karvey 14)
+- **Current state:** DETECTADO
+
+### Reproduction
+In a Karvey clone with a PR whose base is production, each of these produces no prod-gate candidate, so the hook
+allows the call:
+- `env -S 'gh pr merge 12 --merge'` (and `-iS`, `--split-string=`);
+- `bash <<< 'gh pr merge 12 --merge'`, `bash -s <<< …`, `echo '…' | bash`;
+- `f(){ gh "$@"; }; f pr merge 12 --merge`;
+- `g=gh; $g pr merge 12 --merge`.
+
+### Actual vs expected
+- Actual: the merge runs with no production approval and no message.
+- Expected: the gate parses the command it will run, or fails closed when it cannot tell what will run.
+
+### Root cause
+To diagnose (`/karvey-investigate`). First reading: `env -S` is skipped as an option, not parsed as a command; a
+shell reading its script from stdin is not parsed; a function's `"$@"` and an unresolved `$var` as argv0 are not
+treated as unknown.
+
+### Fix
+Pending. Direction: parse the `-S` string, and fail closed for a shell with stdin input and no `-c`, for a function
+body that runs gh/git/az with `"$@"`, and for an argv0 the parser cannot resolve.
+

@@ -1675,10 +1675,12 @@ def implicit_push_dests(ctx, t, head):
 
 # BUG-173 (QA6): what makes gh act on another repo or host than the one the gate's own gh reads
 # (GH_TOKEN and the like change the credential, not the target; GH_REPO is read as the repo instead)
-_GH_STEER = re.compile(r"^(?:GH_HOST|GH_CONFIG_DIR|GH_ENTERPRISE_.*|GIT_DIR|GIT_WORK_TREE|GIT_CONFIG.*|XDG_CONFIG_HOME|"
-                       r"HOME)$")
-_ENV_BUILTINS = frozenset({"export", "declare", "typeset", "local", "readonly", "set", "unset", "source", ".", "eval",
-                           "alias", "cd", "pushd", "popd"})
+_GH_STEER = re.compile(r"^(?:GH_HOST|GH_REPO|GH_CONFIG_DIR|GH_ENTERPRISE_.*|GIT_DIR|GIT_WORK_TREE|GIT_COMMON_DIR|"
+                       r"GIT_CONFIG.*|GIT_CEILING_DIRECTORIES|GIT_EXEC_PATH|XDG_CONFIG_HOME|HOME|PATH)$")
+# commands that can run text as shell or set a variable whose name the parser cannot see (QA7)
+_ENV_OPAQUE = frozenset({"source", ".", "eval", "alias", "trap", "read", "mapfile", "readarray", "getopts", "enable",
+                         "hash", "builtin"})
+_ENV_DECLARE = frozenset({"export", "declare", "typeset", "local", "readonly", "unset"})
 
 
 def _gh_env_steered(ctx, seg):
@@ -1686,14 +1688,36 @@ def _gh_env_steered(ctx, seg):
     a sensitive assignment on the command itself (``GH_REPO`` is read as the repo instead), or any other command in
     the call that changes the shell's environment or directory (``export``, ``source``, ``eval``…), including inside a
     function body."""
-    bad = sorted(k for k in seg.assignments if _GH_STEER.match(k))
+    bad = sorted(k for k in seg.assignments if _GH_STEER.match(k) and k != "GH_REPO")
     if bad:
         return "the call sets %s for gh, so the PR it merges cannot be verified; run gh pr merge without it" % ", ".join(bad)
+    how = "; run gh pr merge on its own"
     for other in ctx.parsed.segments:
-        if other is not seg and other.argv0 in _ENV_BUILTINS and other.argv0 not in ("cd", "pushd", "popd"):
-            return ("the call runs %s next to gh pr merge, which can change the environment gh runs with; run gh pr "
-                    "merge on its own" % other.argv0)
+        if other is seg:
+            continue
+        name = other.argv0
+        steered = sorted(k for k in other.assignments if _GH_STEER.match(k))
+        if steered:  # a bare assignment (HOME=/x; gh …) or one on another command of the call
+            return "the call sets %s next to gh pr merge%s" % (", ".join(steered), how)
+        if name in _ENV_OPAQUE or (name == "printf" and "-v" in other.argv):
+            return "the call runs %s next to gh pr merge, which can change the environment gh runs with%s" % (name, how)
+        if name in _ENV_DECLARE:
+            names = [w.split("=", 1)[0] for w in other.argv[1:] if not w.startswith("-")]
+            if not names or any(not re.match(r"^[A-Za-z_][A-Za-z0-9_]*$", n) or _GH_STEER.match(n) for n in names):
+                return "the call runs %s %s next to gh pr merge%s" % (name, " ".join(other.argv[1:3]), how)
+        if name == "set" and ("allexport" in other.argv[1:] or any(
+                w[:1] == "-" and w[1:2] != "-" and "a" in w[1:] for w in other.argv[1:])):
+            return "the call runs set %s (every variable exported) next to gh pr merge%s" % (
+                " ".join(other.argv[1:]), how)
     return None
+
+
+def _lane_single_command(ctx, c):
+    """QA7: the docs-only lane only for a call that is ``gh pr merge`` alone — no other command (a file write could
+    change the remote gh resolves), no wrapper and no assignment other than a credential."""
+    segs = list(ctx.parsed.segments)
+    return (len(segs) == 1 and segs[0] is c.seg and not c.seg.wrappers
+            and all(k in ("GH_TOKEN", "GITHUB_TOKEN") for k in c.seg.assignments))
 
 
 def prod_candidates(ctx):
@@ -2034,7 +2058,7 @@ def _lane_target_ok(ctx, c, root, info):
     """QA4-QA6: the lane needs the PR the gate read to be the PR that is merged (``_gh_env_steered`` already refused
     any call that steers gh's repo or environment), the host's URL answering to this clone, and no ``--admin`` in any
     spelling (it skips the host's required reviews and checks)."""
-    if c.admin:
+    if c.admin or not _lane_single_command(ctx, c):
         return False
     got = _host_repo(info.get("url") or "")
     return bool(got) and clones.answers_to(str(root), got)

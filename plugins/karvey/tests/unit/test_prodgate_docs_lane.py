@@ -388,6 +388,37 @@ class DocsOnlyLane(World):
     def test_help_is_not_a_merge(self):  # QA6 low
         self.assertAllow(self.run_gate("gh pr merge 12 --help", self.web))
 
+    # --- seventh independent QA
+
+    def test_the_lane_needs_gh_pr_merge_alone(self):  # QA7 high: a file write in the same call
+        self.archive()
+        g.commit_all(self.web, "archive")
+        sha = self.head(self.web)
+        for cmd in ("printf x >> .git/config; gh pr merge 12 --merge --match-head-commit %s",
+                    "cd . && gh pr merge 12 --merge --match-head-commit %s",
+                    "nohup gh pr merge 12 --merge --match-head-commit %s"):
+            self.pr("chore/archive-feat-a", sha)
+            self.assertBlock(self.run_gate(cmd % sha, self.web), "prod-gate BLOCK")
+        self.pr("chore/archive-feat-a", sha)
+        self.assertAllow(self.run_gate("GH_TOKEN=t gh pr merge 12 --merge --match-head-commit %s" % sha, self.web),
+                         "docs-only lane")
+
+    def test_more_ways_to_steer_gh_are_blocked(self):  # QA7 high + medium
+        for cmd in ("trap 'export GH_REPO=evil/x' DEBUG; gh pr merge 12 --merge",
+                    "HOME=/tmp/x; gh pr merge 12 --merge",
+                    "read GH_HOST; gh pr merge 12 --merge",
+                    "printf -v HOME %s /tmp/x; gh pr merge 12 --merge",
+                    "GIT_COMMON_DIR=/tmp/y gh pr merge 12 --merge",
+                    "set -a; gh pr merge 12 --merge"):
+            self.gh_pr("dev", "feature/feat-a", self.head(self.web))
+            self.assertBlock(self.run_gate(cmd, self.web), "prod-gate BLOCK")
+
+    def test_common_prefixes_are_not_blocked(self):  # QA7 usability
+        for cmd in ("set -e; gh pr merge 12 --merge", "set -euo pipefail; gh pr merge 12 --merge",
+                    "export FOO=1; gh pr merge 12 --merge"):
+            self.gh_pr("dev", "feature/feat-a", self.head(self.web))
+            self.assertAllow(self.run_gate(cmd, self.web))
+
 class GhMergeArgs(unittest.TestCase):
     """BUG-173 (QA5): ``gh pr merge`` arguments read as gh reads them, so the gate checks the PR gh merges."""
 
